@@ -104,6 +104,8 @@ V2 gathers all changes made since the original version 1.61.1.
   the panel, the card or the `rearm` service; the hold survives a restart.
 - **Rename a cover**: pencil next to the name in its sheet; the name is used everywhere (panel, card, device).
   Without a name of its own, the cover follows its Home Assistant name.
+- **Stability duration**: "For at least (min)" in the integration's own conditions (sun, temperatures, occupancy,
+  weather…); the condition only counts once met without interruption for that long.
 - **Do nothing**: a rule can leave the cover where it is instead of giving it a position. Placed above the others,
   it blocks the lower rules, shading included.
 - **Duplicate a rule**: the copy is created right below the original. ▲▼ buttons to order conditions, groups
@@ -584,13 +586,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.4.0
+2.4.1
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.4.0 (2026-11-28), based on the original version
+Latest version: v2.4.1 (2026-11-29), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.12](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.12).
 

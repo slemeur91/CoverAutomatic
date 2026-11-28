@@ -501,3 +501,27 @@ def test_cover_rename(mount) -> None:
     m.page.wait_for_timeout(300)
     assert [c for c in m.ws("cover_automatic/cover/update") if "name" in c][-1]["name"] == ""
     assert m.errors() == []
+
+
+def test_condition_duration(mount) -> None:
+    """Integration conditions get "Depuis au moins (min)" (0 = immediate); time ones do not."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="test_conditions_diverses"]')
+    field = lambda i: f'[data-action="cond-param"][data-rule="test_conditions_diverses"][data-idx="{i}"][data-key="for_minutes"]'  # noqa: E731
+    m.click('.cond-chevron[data-rule="test_conditions_diverses"][data-idx="0"]')
+    weather = m.root(field(0))
+    assert weather.input_value() == "0"
+    assert "Depuis au moins (min)" in m.js(
+        "window.__el.shadowRoot.querySelector('[data-cond-card=\"test_conditions_diverses:0\"]').textContent")
+    assert m.root(field(1)).count() == 0  # day of week: no duration
+    # 0 is not stored: a draft holding 0 is not an unsaved change
+    m.js("window.__el._ruleDraft.rule.conditions[0].params.for_minutes = 0")
+    assert m.js("window.__el._ruleDraftDirty()") is False
+    weather.fill("10")
+    weather.dispatch_event("change")
+    m.click('[data-action="rule-save"][data-id="test_conditions_diverses"]')
+    m.page.wait_for_timeout(300)
+    saved = m.ws("cover_automatic/rule/update")[-1]
+    assert saved["conditions"][0]["params"]["for_minutes"] == 10
+    assert m.errors() == []

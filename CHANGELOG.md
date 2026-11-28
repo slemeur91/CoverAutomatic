@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.4.1] - 2026-11-29
+
+### Added
+
+- Stability duration for the integration's own conditions (original issue #1): field "For at least (min)" in sun on facade, sun elevation, temperatures, outdoor vs indoor, room occupied, weather, entity state and numeric value. The condition only counts once it has stayed met that long without interruption, and stops counting as soon as it is no longer met, like the "for:" of a native Home Assistant condition (whose own duration is unchanged). With NOT, the duration applies to the inverted result. 0 (default) = immediately, not stored; time and calendar conditions have no duration. The duration starts again after editing the condition, a restart, or a while without evaluation (rule outside the active scenario or disabled). Decimal minutes are rounded. Converting a legacy entity condition to a Home Assistant condition keeps its duration (except with NOT).
+
 ## [2.4.0] - 2026-11-28
 
 ### Added

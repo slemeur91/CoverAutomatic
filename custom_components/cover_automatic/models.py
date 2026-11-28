@@ -187,6 +187,25 @@ class ConditionType(StrEnum):
     HA_CONDITION = "ha_condition"
 
 
+# Conditions that accept a stability duration (params["for_minutes"]): the
+# condition only counts once it has stayed met that long, like the "for:" of
+# a native HA condition. Time-of-day and calendar conditions have none.
+STABLE_CONDITION_TYPES: frozenset[ConditionType] = frozenset({
+    ConditionType.SUN_ON_FACADE,
+    ConditionType.SUN_ELEVATION_ABOVE,
+    ConditionType.SUN_ELEVATION_BELOW,
+    ConditionType.TEMPERATURE_ABOVE,
+    ConditionType.TEMPERATURE_BELOW,
+    ConditionType.TEMPERATURE_COMFORT,
+    ConditionType.OUTDOOR_VS_INDOOR,
+    ConditionType.ROOM_OCCUPIED,
+    ConditionType.STATE_IS,
+    ConditionType.NUMERIC_STATE,
+    ConditionType.WEATHER_IS,
+})
+MAX_FOR_MINUTES = 1440
+
+
 class ComfortMode(StrEnum):
     """Temperature comfort mode result."""
 
@@ -279,6 +298,13 @@ class Condition:
             "negate": self.negate,
         }
 
+    @property
+    def for_minutes(self) -> int:
+        """Stability duration in minutes (0 = counts immediately)."""
+        if self.type not in STABLE_CONDITION_TYPES:
+            return 0
+        return _to_int(self.params.get("for_minutes"), 0, lo=0, hi=MAX_FOR_MINUTES) or 0
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Condition:
         """Create from dictionary."""
@@ -292,9 +318,16 @@ class Condition:
             group = max(0, int(data.get("group") or 0))
         except (TypeError, ValueError):
             group = 0
+        cond_type = ConditionType(data["type"])
+        params = dict(raw_params)
+        # Stability duration: kept only when set (0 = immediate, not stored)
+        minutes = _to_float(params.pop("for_minutes", None), 0.0) or 0.0
+        for_minutes = round(min(max(minutes, 0.0), MAX_FOR_MINUTES))
+        if for_minutes and cond_type in STABLE_CONDITION_TYPES:
+            params["for_minutes"] = for_minutes
         return cls(
-            type=ConditionType(data["type"]),
-            params=dict(raw_params),
+            type=cond_type,
+            params=params,
             group=min(group, MAX_CONDITION_GROUPS - 1),
             negate=_to_bool(data.get("negate"), False),
         )

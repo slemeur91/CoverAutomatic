@@ -1,6 +1,7 @@
 """Rule evaluation engine for CoverAutomatic."""
 from __future__ import annotations
 
+import json
 import logging
 import math
 from datetime import time
@@ -78,6 +79,13 @@ _DEFAULT_OCCUPIED_STATES = frozenset(
 )
 
 
+def _condition_signature(condition: Condition) -> str:
+    """Identity of a condition's settings: editing it restarts its duration."""
+    return json.dumps(
+        [condition.type, condition.params, condition.negate], sort_keys=True, default=str
+    )
+
+
 class RuleEngine:
     """Evaluate rules and determine cover positions."""
 
@@ -108,6 +116,17 @@ class RuleEngine:
         self._threshold_entity_failed: set[str] = set()
         # Condition errors already logged with a traceback (once each)
         self._condition_errors_logged: set[str] = set()
+        # Stability durations: monotonic() since which a condition with
+        # for_minutes has been met without interruption, keyed by
+        # (rule id, cover, condition index, condition signature). Empty after
+        # a restart: the duration then counts from the first evaluation.
+        self._stable_since: dict[tuple[str, str, int, str], float] = {}
+        self._stable_seen: dict[tuple[str, str, int, str], float] = {}
+        self._stable_purged_at = monotonic()
+        # A condition not evaluated for longer than this (rule outside the
+        # active scenario, disabled...) may have changed meanwhile: its
+        # duration restarts. Set by the coordinator from its scan interval.
+        self.stable_max_gap = 180.0
 
     def _log_condition_error(self, condition: Condition, err: Exception) -> None:
         """Log a failing condition once with its traceback, then at debug level.
@@ -129,6 +148,9 @@ class RuleEngine:
             for entity_id in set(cache) - keep:
                 cache.pop(entity_id, None)
         self._comfort_range_warned &= keep
+        for key in [k for k in self._stable_since if k[1] not in keep]:
+            self._stable_since.pop(key, None)
+            self._stable_seen.pop(key, None)
 
     def _forget_comfort(self, entity_id: str) -> None:
         """No usable comfort mode any more: stop reporting a stale one."""
@@ -339,8 +361,9 @@ class RuleEngine:
 
         # Evaluate every condition first (no short-circuit) so the
         # hysteresis state of each threshold condition stays current.
+        index = {id(c): i for i, c in enumerate(rule.conditions)}
         evaluated = [
-            (op, [self._evaluate_final(c, cover) for c in members])
+            (op, [self._evaluate_stable(rule, index.get(id(c), -1), c, cover) for c in members])
             for op, members in groups
         ]
 
@@ -351,6 +374,43 @@ class RuleEngine:
             return group_result(*evaluated[0])
         group_results = [group_result(op, results) for op, results in evaluated]
         return any(group_results) if rule.condition_operator == "or" else all(group_results)
+
+    def _evaluate_stable(
+        self, rule: Rule, idx: int, condition: Condition, cover: CoverConfig
+    ) -> bool:
+        """Evaluate a condition (with NOT), then apply its stability duration.
+
+        With for_minutes, the condition only counts once its result has been
+        met without interruption for that long; it stops counting as soon as
+        it is no longer met (same as the "for:" of a native HA condition).
+        """
+        met = self._evaluate_final(condition, cover)
+        minutes = condition.for_minutes
+        if not minutes:
+            return met
+        key = (rule.id, cover.entity_id, idx, _condition_signature(condition))
+        now = monotonic()
+        self._purge_stable_states(now)
+        if not met:
+            self._stable_since.pop(key, None)
+            self._stable_seen.pop(key, None)
+            return False
+        seen = self._stable_seen.get(key)
+        if seen is not None and now - seen > self.stable_max_gap:
+            self._stable_since.pop(key, None)
+        since = self._stable_since.setdefault(key, now)
+        self._stable_seen[key] = now
+        return now - since >= minutes * 60
+
+    def _purge_stable_states(self, now: float) -> None:
+        """Drop stability timers no longer evaluated (edited or removed rule)."""
+        if now - self._stable_purged_at < 600:
+            return
+        self._stable_purged_at = now
+        limit = max(600.0, self.stable_max_gap)
+        for key in [k for k, seen in self._stable_seen.items() if now - seen > limit]:
+            self._stable_since.pop(key, None)
+            self._stable_seen.pop(key, None)
 
     def _evaluate_final(
         self, condition: Condition, cover: CoverConfig | None, *, update_state: bool = True

@@ -727,6 +727,14 @@ export const RulesMixin = (Base) => class extends Base {
     else then();
   }
 
+  // Condition params as saved: a stability duration of 0 is not stored (the
+  // backend drops it), so the draft and the saved rule compare equal.
+  _condParamsPayload(params) {
+    const p = { ...(params || {}) };
+    if ("for_minutes" in p && !(Number(p.for_minutes) > 0)) delete p.for_minutes;
+    return p;
+  }
+
   _buildRulePayload(ruleId, rule, overrideConditions = null, overrideGroups = null) {
     const groupInfo = this._ruleGroups(rule);
     let op = groupInfo.between;
@@ -739,7 +747,7 @@ export const RulesMixin = (Base) => class extends Base {
     // Conditions from override (pending add/delete) or the draft
     const source = overrideConditions ?? (rule.conditions || []);
     const conditions = source.map(c => ({
-      type: c.type, params: c.params || {},
+      type: c.type, params: this._condParamsPayload(c.params),
       group: Math.min(parseInt(c.group, 10) || 0, Math.max(groupOps.length - 1, 0)),
       negate: !!c.negate,
     }));

@@ -1669,7 +1669,9 @@
   ],
   "dom": false,
   "events": [],
-  "state": []
+  "state": [
+   "_ruleDraft"
+  ]
  },
  "rule-editor-various|cond-param|input": {
   "calls": [
@@ -1677,7 +1679,9 @@
   ],
   "dom": false,
   "events": [],
-  "state": []
+  "state": [
+   "_ruleDraft"
+  ]
  },
  "rule-editor-various|day-toggle|click": {
   "calls": [

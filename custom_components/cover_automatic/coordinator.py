@@ -106,6 +106,7 @@ class CoverAutomaticCoordinator(
         )
         self.storage = storage
         self.engine = RuleEngine(hass, storage)
+        self.engine.stable_max_gap = max(180.0, 3.0 * scan_interval)
         # Integration version shown in the panel, set by async_setup_api()
         self.version: str = "0"
         self._tracked_entities: set[str] = set()

@@ -38,18 +38,23 @@ export const CONDITION_TYPES = [
   "state_is", "numeric_state", "weather_is", "day_of_week", "workday"
 ];
 
+// Stability duration ("Depuis au moins (min)"): the condition only counts once
+// met that long, like the "for:" of a native HA condition (0 = immediately).
+const FOR = { key: "for_minutes", type: "number", default: 0, step: 1, min: 0 };
+
 export const CONDITION_PARAMS = {
-  sun_on_facade: [],
-  sun_elevation_above: [{ key: "elevation", type: "number", default: 10, step: 0.5 }],
-  sun_elevation_below: [{ key: "elevation", type: "number", default: 60, step: 0.5 }],
-  temperature_above: [{ key: "temperature", type: "number", default: 25 }],
-  temperature_below: [{ key: "temperature", type: "number", default: 15 }],
-  temperature_comfort: [{ key: "mode", type: "select", options: ["heating", "neutral", "cooling"], default: "cooling" }],
+  sun_on_facade: [FOR],
+  sun_elevation_above: [{ key: "elevation", type: "number", default: 10, step: 0.5 }, FOR],
+  sun_elevation_below: [{ key: "elevation", type: "number", default: 60, step: 0.5 }, FOR],
+  temperature_above: [{ key: "temperature", type: "number", default: 25 }, FOR],
+  temperature_below: [{ key: "temperature", type: "number", default: 15 }, FOR],
+  temperature_comfort: [{ key: "mode", type: "select", options: ["heating", "neutral", "cooling"], default: "cooling" }, FOR],
   outdoor_vs_indoor: [
     { key: "operator", type: "select", options: ["cooler", "warmer"], default: "cooler" },
-    { key: "delta", type: "number", default: 0, step: 0.5 }
+    { key: "delta", type: "number", default: 0, step: 0.5 },
+    FOR
   ],
-  room_occupied: [],
+  room_occupied: [FOR],
   time_between: [
     { key: "start_time", type: "time", default: "08:00" },
     { key: "end_time", type: "time", default: "20:00" }
@@ -64,15 +69,17 @@ export const CONDITION_PARAMS = {
   time_before_dusk: [{ key: "offset", type: "number", default: 0 }],
   state_is: [
     { key: "entity_id", type: "entity", default: "" },
-    { key: "state", type: "text", default: "on" }
+    { key: "state", type: "text", default: "on" },
+    FOR
   ],
   numeric_state: [
     { key: "entity_id", type: "entity", default: "" },
     { key: "operator", type: "select", options: ["above", "below"], default: "above" },
     { key: "value", type: "number", default: 0 },
-    { key: "hysteresis", type: "number", default: 0, step: 0.1 }
+    { key: "hysteresis", type: "number", default: 0, step: 0.1 },
+    FOR
   ],
-  weather_is: [{ key: "weather", type: "multiselect", options: ["sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "lightning", "lightning-rainy", "hail", "snowy", "snowy-rainy", "windy", "windy-variant", "exceptional"], default: ["sunny"] }],
+  weather_is: [{ key: "weather", type: "multiselect", options: ["sunny", "clear-night", "partlycloudy", "cloudy", "fog", "rainy", "pouring", "lightning", "lightning-rainy", "hail", "snowy", "snowy-rainy", "windy", "windy-variant", "exceptional"], default: ["sunny"] }, FOR],
   day_of_week: [{ key: "days", type: "dayselect", default: ["mon","tue","wed","thu","fri"] }],
   workday: [{ key: "state", type: "select", options: ["on", "off"], default: "on" }]
 };

@@ -258,7 +258,7 @@ export const ConditionsMixin = (Base) => class extends Base {
           }
           html += '</div>';
         } else if (p.type === "number") {
-          html += `<input type="number" value="${this._num(val)}" step="${p.step ? p.step : "any"}" data-action="cond-param" data-rule="${this._esc(rule.id)}" data-idx="${idx}" data-key="${p.key}">`;
+          html += `<input type="number" value="${this._num(val)}" step="${p.step ? p.step : "any"}"${p.min != null ? ` min="${p.min}"` : ""} data-action="cond-param" data-rule="${this._esc(rule.id)}" data-idx="${idx}" data-key="${p.key}">`;
         } else if (p.type === "entity") {
           html += this._renderCondEntitySelect(rule, idx, p.key, val);
         } else {
@@ -303,6 +303,10 @@ export const ConditionsMixin = (Base) => class extends Base {
       return;
     }
     const prev = rule.conditions[idx] || {};
+    // Same duration as HA's "for:" (with NOT, HA would apply it before the
+    // inversion: left out, to set again in the HA form)
+    const forMin = Number(p.for_minutes);
+    if (!prev.negate && Number.isFinite(forMin) && forMin > 0) config.for = { minutes: forMin };
     rule.conditions[idx] = { type: "ha_condition", params: { ui: "form", config, yaml: "" }, group: prev.group || 0, negate: !!prev.negate };
     this._rerenderCondCard(ruleId, idx);
     this._scheduleHaValidate(ruleId, idx, 0);
