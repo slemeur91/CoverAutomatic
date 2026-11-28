@@ -81,3 +81,32 @@ def test_card_commands_leave_room_for_name_and_rule(mount, width) -> None:
     })()""")
     assert cut == []
     assert m.errors() == []
+
+
+REARM = "binary_sensor.securite_a_rearmer"
+LATCHED = WITH_STATUS.replace('state: "auto"', 'state: "safety"').replace(
+    "position: 0 }}", "position: 100, safety_latched: true, rearm_blocked: false }}"
+).replace(
+    f'"{STATUS}": {{ entity_id: "{STATUS}", platform: "cover_automatic" }} }};',
+    f'"{STATUS}": {{ entity_id: "{STATUS}", platform: "cover_automatic" }},'
+    f' "{REARM}": {{ entity_id: "{REARM}", platform: "cover_automatic", translation_key: "safety_rearm" }} }};',
+).replace(
+    "  return states;",
+    f'  states["{REARM}"] = {{ entity_id: "{REARM}", state: "on",'
+    ' attributes: { count: 1, covers: ["Volet du Salon"] } };\n  return states;',
+)
+
+
+def test_card_rearm(mount) -> None:
+    m = mount("fr", mode="card", init_script=LATCHED)
+    assert m.root("[data-rearm-all]").count() == 1
+    assert "1 à réarmer" in m.js("window.__el.shadowRoot.textContent")
+    m.root(f'[data-rearm="{SALON}"]').click()
+    m.page.wait_for_timeout(100)
+    m.root("[data-rearm-all]").click()
+    m.page.wait_for_timeout(100)
+    assert m.js("window.__services") == [
+        {"domain": "cover_automatic", "service": "rearm", "data": {"entity_id": [SALON]}},
+        {"domain": "cover_automatic", "service": "rearm", "data": {}},
+    ]
+    assert m.errors() == []

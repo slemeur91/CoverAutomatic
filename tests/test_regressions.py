@@ -321,6 +321,7 @@ class TestEntitySync:
         assert ids == {
             f"{DOMAIN}_master", f"{DOMAIN}_e1_scenario",
             f"{DOMAIN}_e1_wind_protection", f"{DOMAIN}_e1_covers_paused",
+            f"{DOMAIN}_e1_safety_rearm", f"{DOMAIN}_e1_rearm_all",
             f"{DOMAIN}_e1_covers_manual", f"{DOMAIN}_e1_covers_locked",
             f"{DOMAIN}_cover.a_auto", f"{DOMAIN}_cover.a_status",
             f"{DOMAIN}_cover.a_rule", f"{DOMAIN}_cover.a_target",

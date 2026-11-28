@@ -42,6 +42,7 @@ type CoverAutomaticConfigEntry = ConfigEntry[CoverAutomaticRuntimeData]
 
 PLATFORMS_LIST: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.SWITCH,
     Platform.SENSOR,
     Platform.SELECT,

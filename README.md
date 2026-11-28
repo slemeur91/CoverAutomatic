@@ -101,6 +101,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
 - **Règle de sécurité** : elle agit même si le volet est en pause, en mode manuel, en protection vent ou avec l'automatisation coupée.
   Elle ne passe jamais outre le verrouillage d'une fenêtre ouverte et, entre règles, c'est la priorité qui décide.
   Exemple d'usage : l'alarme incendie.
+- **Réarmement manuel** (option d'une règle de sécurité) : après l'alarme, les volets restent bloqués jusqu'à un
+  réarmement depuis le panneau, la carte ou le service `rearm` ; le blocage survit à un redémarrage.
 - **Ne rien faire** : une règle peut laisser le volet où il est au lieu de lui donner une position. Placée au-dessus
   des autres, elle bloque les règles de priorité inférieure, ombrage compris.
 - **Dupliquer une règle** : la copie est créée juste sous l'original. Boutons ▲▼ pour ordonner les conditions, les groupes
@@ -583,13 +585,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.2.1
+2.3.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.2.1 (2026-11-20), basée sur la version d'origine
+Dernière version : v2.3.0 (2026-11-28), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.12](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.12).
 

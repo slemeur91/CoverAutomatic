@@ -279,6 +279,14 @@
   "events": [],
   "state": []
  },
+ "cover-sheet|covers-rearm-all|click": {
+  "calls": [
+   "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
  "cover-sheet|goto-rule|click": {
   "calls": [
    "_render",
@@ -348,6 +356,99 @@
    "_slideHtml"
   ]
  },
+ "covers-latched|cover-add-start|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_addingCover"
+  ]
+ },
+ "covers-latched|cover-command|click": {
+  "calls": [
+   "_onCoverCommand"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers-latched|cover-rearm|click": {
+  "calls": [
+   "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers-latched|cover-resume|click": {
+  "calls": [
+   "_onCoverResume"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers-latched|cover-sort|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_coverSort"
+  ]
+ },
+ "covers-latched|covers-rearm-all|click": {
+  "calls": [
+   "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers-latched|goto-rule|click": {
+  "calls": [
+   "_render",
+   "_setExpandedRule",
+   "_stopLiveRefresh"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_activeTab",
+   "_liveRefreshTimer"
+  ]
+ },
+ "covers-latched|master-toggle|click": {
+  "calls": [
+   "_onMasterToggle"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers-latched|select-cover|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_selectedCover",
+   "_slideHtml",
+   "_slideOpen"
+  ]
+ },
+ "covers-latched|toggle-menu|click": {
+  "calls": [],
+  "dom": false,
+  "events": [
+   "hass-toggle-menu"
+  ],
+  "state": []
+ },
  "covers|cover-add-start|click": {
   "calls": [
    "_render"
@@ -383,6 +484,14 @@
   "state": [
    "_coverSort"
   ]
+ },
+ "covers|covers-rearm-all|click": {
+  "calls": [
+   "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
  },
  "covers|goto-rule|click": {
   "calls": [

@@ -31,6 +31,8 @@ def expected_unique_ids(entry_id: str, storage: CoverAutomaticStorage) -> set[st
         f"{DOMAIN}_master",
         f"{DOMAIN}_{entry_id}_scenario",
         f"{DOMAIN}_{entry_id}_wind_protection",
+        f"{DOMAIN}_{entry_id}_safety_rearm",
+        f"{DOMAIN}_{entry_id}_rearm_all",
         f"{DOMAIN}_{entry_id}_covers_paused",
         f"{DOMAIN}_{entry_id}_covers_manual",
         f"{DOMAIN}_{entry_id}_covers_locked",

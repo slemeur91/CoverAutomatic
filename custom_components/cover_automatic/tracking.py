@@ -59,7 +59,7 @@ class TrackingMixin:
             if self._paused_at:
                 for entity_id in set(self._paused_at) - current_covers:
                     self._paused_at.pop(entity_id, None)
-            for name in ("_pause_manual", "_position_changed_at"):
+            for name in ("_pause_manual", "_position_changed_at", "_safety_latched"):
                 mapping = self._runtime_dict(name)
                 for entity_id in set(mapping) - current_covers:
                     mapping.pop(entity_id, None)

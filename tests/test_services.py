@@ -86,13 +86,14 @@ class TestServiceSetup:
             "resume",
             "pause_all",
             "resume_all",
+            "rearm",
             "set_scenario",
             "export_config",
             "import_config",
         ]
 
-        # Check that async_register was called 7 times (once per service)
-        assert mock_hass.services.async_register.call_count == 7
+        # Check that async_register was called once per service
+        assert mock_hass.services.async_register.call_count == 8
 
         # Verify each service was registered
         registered_services = [
@@ -120,6 +121,7 @@ class TestServiceSetup:
             "resume",
             "pause_all",
             "resume_all",
+            "rearm",
             "set_scenario",
             "export_config",
             "import_config",

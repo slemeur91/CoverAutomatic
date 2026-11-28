@@ -26,11 +26,13 @@ from .const import (
 from .contacts import ContactsMixin
 from .coordinator_common import (
     PRE_LOCK_STATES_KEY,
+    SAFETY_LATCH_KEY,
     STARTUP_GRACE_PERIOD,
     WIND_STATE_KEY,
     _is_safety,
 )
 from .engine import RuleEngine
+from .latch import LatchMixin
 from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .reload import ReloadMixin
@@ -49,7 +51,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
-    DataUpdateCoordinator[dict[str, Any]],
+    LatchMixin, DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
 
@@ -83,6 +85,8 @@ class CoverAutomaticCoordinator(
     # false states (a media player "off"), so nothing is evaluated or sent
     _ha_stopping: bool = False
     _unsub_ha_stop: Any = None
+    # Covers held by a safety rule with manual re-arm (entity id -> rule id)
+    _safety_latched: dict[str, str] | None = None
 
     def __init__(
         self,
@@ -133,6 +137,7 @@ class CoverAutomaticCoordinator(
         self._post_protective_exit: set[str] = set()
         # Covers currently driven by a safety rule: entity_id -> rule id
         self._safety_holds: dict[str, str] = {}
+        self._safety_latched = {}
         # Covers whose protective status is kept because a lock/vent sensor
         # is unavailable (logged once per outage)
         self._sensor_unknown_kept: set[str] = set()
@@ -245,6 +250,17 @@ class CoverAutomaticCoordinator(
         stored_pre_lock = data.get(PRE_LOCK_STATES_KEY)
         if not isinstance(stored_pre_lock, dict):
             stored_pre_lock = {}
+        # Covers held by a re-arm safety rule stay held across a restart
+        stored_latch = data.get(SAFETY_LATCH_KEY)
+        latched = self._latched()
+        latched.clear()
+        if isinstance(stored_latch, dict):
+            latched.update({
+                e: r for e, r in stored_latch.items()
+                if isinstance(r, str) and e in data.get("covers", {})
+            })
+        if latched:
+            _LOGGER.warning("Startup: covers held by a safety rule until re-armed: %s", ", ".join(latched))
         kept = {CoverStatus.LOCKED.value, CoverStatus.VENTING.value}
         if self._wind_protected:
             kept.add(CoverStatus.WIND_PROTECTED.value)
@@ -274,7 +290,7 @@ class CoverAutomaticCoordinator(
         self._persist_runtime_state()
 
     def _persist_runtime_state(self) -> None:
-        """Write the wind state and the pre-lock statuses into the store.
+        """Write the wind state, pre-lock statuses and safety latches into the store.
 
         Only written (debounced save) when changed. Called after every sync
         cycle as well, which also rewrites the keys after an import replaced
@@ -286,10 +302,16 @@ class CoverAutomaticCoordinator(
             for entity_id, status in self._pre_lock_states.items()
             if isinstance(status, CoverStatus)
         }
-        if data.get(WIND_STATE_KEY) is self._wind_protected and data.get(PRE_LOCK_STATES_KEY) == pre_lock:
+        latched = dict(self._latched())
+        if (
+            data.get(WIND_STATE_KEY) is self._wind_protected
+            and data.get(PRE_LOCK_STATES_KEY) == pre_lock
+            and (data.get(SAFETY_LATCH_KEY) or {}) == latched
+        ):
             return
         data[WIND_STATE_KEY] = self._wind_protected
         data[PRE_LOCK_STATES_KEY] = pre_lock
+        data[SAFETY_LATCH_KEY] = latched
         self.storage._schedule_save()
 
     async def _async_setup_default_scenarios(self) -> None:
@@ -367,6 +389,8 @@ class CoverAutomaticCoordinator(
                     "rule_id": rule_id,
                     "rule_name": rule_name,
                     **self._pending_live(cover_data),
+                    "safety_latched": cover_data.get("safety_latched"),
+                    "rearm_blocked": bool(cover_data.get("rearm_blocked")),
                     "comfort_mode": comfort.value if comfort else None,
                     "last_change": cover_raw.get("last_position_change") if cover_raw else None,
                 }
@@ -415,6 +439,8 @@ class CoverAutomaticCoordinator(
             "rule_name": rule_name,
             "safety": bool(cover_data.get("safety", False)),
             **self._pending_live(cover_data),
+            "safety_latched": cover_data.get("safety_latched"),
+            "rearm_blocked": bool(cover_data.get("rearm_blocked")),
             "pause_until": cover_raw.get("pause_until"),
             "comfort_mode": comfort.value if comfort else None,
             "last_change": cover_raw.get("last_position_change"),
@@ -541,7 +567,9 @@ class CoverAutomaticCoordinator(
 
             if not in_grace and status == CoverStatus.PAUSED and self._resume_on_match(cover):
                 status = self.get_cover_status(entity_id)
-            engine_result = self._evaluate_cover_rules(cover, status)
+            engine_result, rearm_blocked = self._apply_safety_latch(
+                entity_id, status, self._evaluate_cover_rules(cover, status), in_grace
+            )
             safety = _is_safety(engine_result)
             if not in_grace and self._update_safety_hold(
                 entity_id, engine_result if safety else None, status
@@ -569,6 +597,8 @@ class CoverAutomaticCoordinator(
                 "facade_id": cover.facade_id,
                 "matching_rule_id": matching_rule_id,
                 "safety": safety,
+                "safety_latched": self._latched().get(entity_id),
+                "rearm_blocked": rearm_blocked,
                 **self._pending_rule(cover, status, engine_result),
             }
 
@@ -722,7 +752,7 @@ class CoverAutomaticCoordinator(
 
     def rename_rule_references(self, old_id: str, new_id: str) -> None:
         """Follow a rule id rename in runtime state (no spurious rule change)."""
-        for mapping in (self._last_move_rule, self._last_matching_rules, self._safety_holds):
+        for mapping in (self._last_move_rule, self._last_matching_rules, self._safety_holds, self._latched()):
             for key, value in mapping.items():
                 if value == old_id:
                     mapping[key] = new_id

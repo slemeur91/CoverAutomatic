@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 from . import i18n
 from .const import DOMAIN
 from .coordinator import CoverAutomaticCoordinator
-from .models import ComfortMode, CoverStatus
+from .models import SAFETY_LATCHED_STATUS, ComfortMode, CoverStatus
 from .sun import get_facade_sun_times
 
 if TYPE_CHECKING:
@@ -169,12 +169,15 @@ class CoverAutomaticStatusSensor(_CoverSensorBase):
 
     _attr_translation_key = "status"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = [status.value for status in CoverStatus]
+    # "safety": held by a safety rule until re-armed (display status)
+    _attr_options = [status.value for status in CoverStatus] + [SAFETY_LATCHED_STATUS]
     _suffix = "status"
 
     @property
     def native_value(self) -> str:
         """Return the status."""
+        if self.coordinator.is_safety_latched(self._cover_entity_id) is True:
+            return SAFETY_LATCHED_STATUS
         status = self.coordinator.get_cover_status(self._cover_entity_id)
         return status.value
 
@@ -201,6 +204,10 @@ class CoverAutomaticStatusSensor(_CoverSensorBase):
             "rule_name": live.get("rule_name"),
             "rule_id": live.get("rule_id"),
             "safety_rule": live.get("safety", False),
+            # Held by a safety rule with manual re-arm; re-arm refused while
+            # that rule still matches
+            "safety_latched": bool(live.get("safety_latched")),
+            "rearm_blocked": bool(live.get("rearm_blocked")),
             "comfort_mode": live.get("comfort_mode"),
             # For the dashboard card: it reads the temperature from the sensor
             # itself, so a temperature change writes no new status row.
@@ -222,6 +229,8 @@ class CoverAutomaticStatusSensor(_CoverSensorBase):
     @property
     def icon(self) -> str:
         """Return icon based on status."""
+        if self.coordinator.is_safety_latched(self._cover_entity_id) is True:
+            return "mdi:shield-alert"
         status = self.coordinator.get_cover_status(self._cover_entity_id)
         return _STATUS_ICONS.get(status, "mdi:help-circle")
 

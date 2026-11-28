@@ -195,6 +195,11 @@ class ComfortMode(StrEnum):
     NEUTRAL = "neutral"
 
 
+# Status shown while a safety rule with manual re-arm holds a cover (display
+# only: the underlying CoverStatus is kept for the return to automation)
+SAFETY_LATCHED_STATUS = "safety"
+
+
 @dataclass(slots=True)
 class CoverTarget:
     """Target position and optional tilt for a cover."""
@@ -324,6 +329,9 @@ class Rule:
     # lower rules are ignored. The target positions are kept (unchecking
     # restores them). Never a safety rule.
     no_action: bool = False
+    # Safety rule with manual re-arm: the covers it took over stay held after
+    # its conditions stop matching, until someone re-arms them.
+    manual_rearm: bool = False
 
     def effective_group_operators(self) -> list[str]:
         """Operators per group, falling back to the single-group form."""
@@ -361,6 +369,7 @@ class Rule:
             "group_operators": self.effective_group_operators(),
             "safety": self.safety,
             "no_action": self.no_action,
+            "manual_rearm": self.manual_rearm,
         }
 
     @classmethod
@@ -413,6 +422,7 @@ class Rule:
         raw_scenarios = data.get("scenario_ids")
         scenario_ids = _str_list(raw_scenarios) if isinstance(raw_scenarios, list) else None
         no_action = _to_bool(data.get("no_action"), False)
+        safety = _to_bool(data.get("safety"), False) and not no_action
         return cls(
             id=data["id"],
             name=data["name"],
@@ -426,8 +436,9 @@ class Rule:
             target_tilt_position=_position(data.get("target_tilt_position"), None),
             scenario_ids=scenario_ids,
             group_operators=group_operators,
-            safety=_to_bool(data.get("safety"), False) and not no_action,
+            safety=safety,
             no_action=no_action,
+            manual_rearm=_to_bool(data.get("manual_rearm"), False) and safety,
         )
 
 

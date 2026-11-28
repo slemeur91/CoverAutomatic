@@ -36,7 +36,8 @@
           "manual": "Manuel",
           "locked": "Verrouillé",
           "venting": "Aération",
-          "wind_protected": "Protection vent"
+          "wind_protected": "Protection vent",
+          "safety": "Sécurité"
         },
         "state_attributes": {
           "rule_id": {
@@ -109,6 +110,9 @@
     "binary_sensor": {
       "wind_protection": {
         "name": "Protection vent"
+      },
+      "safety_rearm": {
+        "name": "Sécurité à réarmer"
       }
     },
     "number": {
@@ -129,6 +133,11 @@
       },
       "comfort_hysteresis_b": {
         "name": "Hystérésis des consignes B"
+      }
+    },
+    "button": {
+      "rearm_all": {
+        "name": "Tout réarmer"
       }
     }
   },
@@ -165,6 +174,16 @@
     "resume_all": {
       "name": "Tout reprendre",
       "description": "Reprend l'automatisation de tous les volets gérés."
+    },
+    "rearm": {
+      "name": "Réarmer",
+      "description": "Réarme les volets bloqués par une règle de sécurité à réarmement manuel. Refusé pour un volet tant que sa règle de sécurité est remplie.",
+      "fields": {
+        "entity_id": {
+          "name": "Volets",
+          "description": "Volets à réarmer. Vide : tous les volets bloqués."
+        }
+      }
     },
     "set_scenario": {
       "name": "Choisir le scénario",

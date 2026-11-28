@@ -156,6 +156,18 @@ async def _handle_resume_all(hass: HomeAssistant, call: ServiceCall) -> None:
             entry_data.coordinator.resume_cover(entity_id)
 
 
+async def _handle_rearm(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle rearm service call (every latched cover without entity_id)."""
+    entity_ids = call.data.get("entity_id")
+    for entry_data in _get_entries(hass).values():
+        coordinator = entry_data.coordinator
+        ids = None if not entity_ids else [e for e in entity_ids if e in coordinator.storage.covers]
+        if ids == []:
+            continue
+        if coordinator.rearm(ids)["rearmed"]:
+            await coordinator.async_request_refresh()
+
+
 async def _handle_set_scenario(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_scenario service call."""
     scenario = call.data.get("scenario")
@@ -297,6 +309,7 @@ _SCHEMA_SCENARIO = vol.Schema({vol.Required("scenario"): cv.string})
 _SCHEMA_PATH_REQUIRED = vol.Schema({vol.Required("path"): cv.string})
 _SCHEMA_PATH_OPTIONAL = vol.Schema({vol.Optional("path"): cv.string})
 _SCHEMA_NONE = vol.Schema({})
+_SCHEMA_ENTITIES_OPTIONAL = vol.Schema({vol.Optional("entity_id"): cv.entity_ids})
 
 # (service, handler, schema): each handler receives hass, then the call
 _SERVICES: tuple[tuple[str, Callable[[HomeAssistant, ServiceCall], Awaitable[None]], vol.Schema], ...] = (
@@ -304,6 +317,7 @@ _SERVICES: tuple[tuple[str, Callable[[HomeAssistant, ServiceCall], Awaitable[Non
     ("resume", _handle_resume, _SCHEMA_ENTITY),
     ("pause_all", _handle_pause_all, _SCHEMA_NONE),
     ("resume_all", _handle_resume_all, _SCHEMA_NONE),
+    ("rearm", _handle_rearm, _SCHEMA_ENTITIES_OPTIONAL),
     ("set_scenario", _handle_set_scenario, _SCHEMA_SCENARIO),
     ("export_config", _handle_export_config, _SCHEMA_PATH_OPTIONAL),
     ("import_config", _handle_import_config, _SCHEMA_PATH_REQUIRED),

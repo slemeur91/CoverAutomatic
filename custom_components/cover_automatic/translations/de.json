@@ -36,7 +36,8 @@
           "manual": "Manuell",
           "locked": "Gesperrt",
           "venting": "Lüftung",
-          "wind_protected": "Windschutz"
+          "wind_protected": "Windschutz",
+          "safety": "Sicherheit"
         },
         "state_attributes": {
           "rule_id": {
@@ -109,6 +110,9 @@
     "binary_sensor": {
       "wind_protection": {
         "name": "Windschutz"
+      },
+      "safety_rearm": {
+        "name": "Sicherheit: Zurücksetzen nötig"
       }
     },
     "number": {
@@ -129,6 +133,11 @@
       },
       "comfort_hysteresis_b": {
         "name": "Sollwert-Hysterese B"
+      }
+    },
+    "button": {
+      "rearm_all": {
+        "name": "Alle zurücksetzen"
       }
     }
   },
@@ -165,6 +174,16 @@
     "resume_all": {
       "name": "Alle fortsetzen",
       "description": "Setzt die Automatik für alle verwalteten Rollläden fort."
+    },
+    "rearm": {
+      "name": "Zurücksetzen",
+      "description": "Setzt Behänge zurück, die von einer Sicherheitsregel mit manuellem Zurücksetzen gehalten werden. Abgelehnt, solange die Sicherheitsregel noch zutrifft.",
+      "fields": {
+        "entity_id": {
+          "name": "Behänge",
+          "description": "Zurückzusetzende Behänge. Leer: alle gehaltenen Behänge."
+        }
+      }
     },
     "set_scenario": {
       "name": "Szenario setzen",

@@ -36,7 +36,8 @@
           "manual": "Manual",
           "locked": "Locked",
           "venting": "Venting",
-          "wind_protected": "Wind protected"
+          "wind_protected": "Wind protected",
+          "safety": "Safety"
         },
         "state_attributes": {
           "rule_id": {
@@ -109,6 +110,9 @@
     "binary_sensor": {
       "wind_protection": {
         "name": "Wind protection"
+      },
+      "safety_rearm": {
+        "name": "Safety re-arm needed"
       }
     },
     "number": {
@@ -129,6 +133,11 @@
       },
       "comfort_hysteresis_b": {
         "name": "Setpoint hysteresis B"
+      }
+    },
+    "button": {
+      "rearm_all": {
+        "name": "Re-arm all"
       }
     }
   },
@@ -165,6 +174,16 @@
     "resume_all": {
       "name": "Resume all",
       "description": "Resume automation for all managed covers."
+    },
+    "rearm": {
+      "name": "Re-arm",
+      "description": "Re-arm covers held by a safety rule with manual re-arm. Refused for a cover while its safety rule still matches.",
+      "fields": {
+        "entity_id": {
+          "name": "Covers",
+          "description": "Covers to re-arm. Empty: every held cover."
+        }
+      }
     },
     "set_scenario": {
       "name": "Set scenario",

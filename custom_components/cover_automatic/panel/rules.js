@@ -146,7 +146,8 @@ export const RulesMixin = (Base) => class extends Base {
       html += `<span class="rule-active-dot ${isActive ? "active" : ""}" title="${isActive ? this._t("rule_active_for") + " " + matchedCovers.length + " " + this._t("rule_covers_count") : this._t("rule_inactive")}"></span>`;
       html += `${this._esc(r.name)}`;
       if (r.safety) {
-        html += `<span class="rule-safety-badge" title="${this._esc(this._t("rule_safety"))}">${this._lucideIcon("shield", 12)}${this._esc(this._t("rule_safety_badge"))}</span>`;
+        const badge = this._t("rule_safety_badge") + (r.manual_rearm ? " · " + this._t("rule_rearm_badge") : "");
+        html += `<span class="rule-safety-badge" title="${this._esc(this._t("rule_safety"))}">${this._lucideIcon("shield", 12)}${this._esc(badge)}</span>`;
       }
       html += this._renderRuleScenarios(r);
       html += '</div>';
@@ -286,6 +287,9 @@ export const RulesMixin = (Base) => class extends Base {
         return `<button class="ms-item${member ? " selected" : ""}" data-action="rule-scenario-toggle" data-rule="${rid}" data-scenario="${this._esc(sc.id)}">${this._esc(sc.name)}</button>`;
       }).join("")}</div>
       <div class="rule-safety-inline" data-rule-safety="${rid}"${none ? " hidden" : ""}>
+        <span class="rule-rearm-inline" data-rule-rearm="${rid}"${rule.safety && !none ? "" : " hidden"}>
+          <label><input type="checkbox" ${rule.manual_rearm ? "checked" : ""} data-action="rule-field" data-id="${rid}" data-field="manual_rearm"> ${this._t("rule_manual_rearm")}</label>${this._hintToggle(rule.id, "rule_manual_rearm_hint")}
+        </span>
         <span>${this._t("rule_safety")}${this._hintToggle(rule.id, "rule_safety_hint")}</span>
         <label class="toggle">
           <input type="checkbox" ${rule.safety && !none ? "checked" : ""} data-action="rule-field" data-id="${rid}" data-field="safety">
@@ -295,6 +299,7 @@ export const RulesMixin = (Base) => class extends Base {
       <div class="rule-safety-inline rule-safety-off" data-rule-safety-off="${rid}"${none ? "" : " hidden"}>${this._esc(this._t("rule_safety_no_action"))}</div>
       ${this._hintPanel(rule.id, "rule_scenarios_hint")}
       ${this._hintPanel(rule.id, "rule_safety_hint")}
+      ${this._hintPanel(rule.id, "rule_manual_rearm_hint")}
     </div>`;
 
     // Facades and covers the rule applies to
@@ -682,6 +687,8 @@ export const RulesMixin = (Base) => class extends Base {
     if (noneEl && !!noneEl.checked !== !!r.no_action) r.no_action = !!noneEl.checked;
     const safetyEl = field("safety");
     if (safetyEl) r.safety = !!safetyEl.checked && !r.no_action;
+    const rearmEl = field("manual_rearm");
+    if (rearmEl && !!rearmEl.checked !== !!r.manual_rearm) r.manual_rearm = !!rearmEl.checked;
     // Greyed targets ("do nothing") keep the values of the draft
     const tpEl = field("target_position");
     if (tpEl && !tpEl.disabled && tpEl.value !== "") {
@@ -748,6 +755,7 @@ export const RulesMixin = (Base) => class extends Base {
       cover_ids: [...(rule.cover_ids || [])],
       safety: !!rule.safety && !rule.no_action,
       no_action: !!rule.no_action,
+      manual_rearm: !!rule.manual_rearm && !!rule.safety && !rule.no_action,
       conditions: conditions
     };
   }

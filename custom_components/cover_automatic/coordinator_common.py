@@ -45,6 +45,8 @@ RELOAD_COOLDOWN = 1800
 # so protections survive a Home Assistant restart.
 WIND_STATE_KEY = "wind_protected_state"
 PRE_LOCK_STATES_KEY = "pre_lock_states"
+# Covers held by a safety rule with manual re-arm (entity id -> rule id)
+SAFETY_LATCH_KEY = "safety_latched"
 
 _UNUSABLE_STATES = ("unavailable", "unknown")
 

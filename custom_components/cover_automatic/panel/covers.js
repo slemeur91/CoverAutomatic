@@ -122,6 +122,35 @@ export const CoversMixin = (Base) => class extends Base {
     + '</span>';
   }
 
+  // Status cell of the cover list: badge, pause countdown + resume, or the
+  // re-arm button of a cover held by a safety rule with manual re-arm.
+  _statusCellHtml(c, live) {
+    const id = this._esc(c.entity_id);
+    if (live && live.safety_latched) {
+      const blocked = !!live.rearm_blocked;
+      return '<span class="status-badge status-safety">' + this._lucideIcon("shield", 11) + this._esc(this._t("status_safety")) + '</span>'
+        + '<button class="btn btn-sm btn-rearm" data-action="cover-rearm" data-id="' + id + '"'
+        + (blocked ? ' disabled title="' + this._esc(this._t("cover_rearm_blocked")) + '"' : ' title="' + this._esc(this._t("cover_rearm_title")) + '"')
+        + '>' + this._esc(this._t("cover_rearm")) + '</button>';
+    }
+    const st = c.status || "auto";
+    let html = '<span class="status-badge status-' + this._esc(st) + '">' + this._esc(this._t("status_" + st) || st) + '</span>';
+    if (st === "paused") {
+      const left = live && live.pause_until ? this._formatPauseRemaining(live.pause_until) : "";
+      if (left) html += '<span class="pause-remaining">' + left + '</span>';
+      html += '<button class="btn-icon resume-x" data-action="cover-resume" data-id="' + id + '" title="' + this._esc(this._t("cover_resume")) + '">&#10005;</button>';
+    }
+    return html;
+  }
+
+  // "Re-arm all (n)" next to "Add covers", hidden while no cover is held
+  _rearmAllHtml() {
+    const live = (this._config && this._config.live_covers) || {};
+    const n = Object.keys((this._config && this._config.covers) || {}).filter(id => (live[id] || {}).safety_latched).length;
+    return '<button class="btn btn-sm btn-rearm" data-action="covers-rearm-all" data-rearm-all' + (n ? "" : " hidden")
+      + ' title="' + this._esc(this._t("cover_rearm_title")) + '">' + this._esc(this._t("cover_rearm_all").replace("{n}", n)) + '</button>';
+  }
+
   // Rule column of the cover list. A cover the automation does not drive
   // (manual, paused, window locked, wind) shows the rule it would follow
   // back in Auto, greyed with a pause icon and its target on the right.
@@ -203,7 +232,7 @@ export const CoversMixin = (Base) => class extends Base {
         html += `<div class="form-row mt-8"><button class="btn btn-primary" data-action="cover-add">${this._t("add")}</button></div>`;
         html += '</div></div>';
       } else {
-        html += `<div class="mb-12"><button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button></div>`;
+        html += `<div class="mb-12 covers-toolbar"><button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>${this._rearmAllHtml()}</div>`;
       }
     }
 
@@ -255,7 +284,6 @@ export const CoversMixin = (Base) => class extends Base {
     for (const c of sorted) {
       const facadeName = this._getFacadeName(c.facade_id);
       const selected = this._selectedCover === c.entity_id ? " selected" : "";
-      const statusClass = "status-" + (c.status || "auto");
       const haState = this._hass?.states ? this._hass.states[c.entity_id] : null;
       const live = (this._config.live_covers || {})[c.entity_id] || {};
       const targetPos = live.target_position;
@@ -274,13 +302,10 @@ export const CoversMixin = (Base) => class extends Base {
       const sunIcon = liveFacade.sun_on_facade ? ' <span class="live-icon-sun" title="' + this._esc(this._t("facade_sun_active")) + '">' + this._sunIconSvg(12) + '</span>' : '';
       // Last change
       const lastChange = live.last_change ? this._formatTimeAgo(live.last_change) : "";
-      // Pause info
-      const pauseLeft = (c.status === "paused" && live.pause_until) ? this._formatPauseRemaining(live.pause_until) : "";
-      const resumeBtn = c.status === "paused" ? '<button class="btn-icon resume-x" data-action="cover-resume" data-id="' + this._esc(c.entity_id) + '" title="' + this._esc(this._t("cover_resume")) + '">&#10005;</button>' : '';
       html += `<tr class="${selected}" data-action="select-cover" data-id="${this._esc(c.entity_id)}" tabindex="0">`;
       html += `<td data-live-name="${this._esc(c.entity_id)}">${this._esc(c.name)}</td>`;
       html += `<td class="nowrap" data-live-facade="${this._esc(c.entity_id)}">${this._esc(facadeName)}${sunIcon}</td>`;
-      html += `<td class="nowrap" data-live-status="${this._esc(c.entity_id)}"><span class="status-badge ${statusClass}">${this._esc(this._t("status_" + (c.status || "auto")) || c.status || "auto")}</span>${pauseLeft ? '<span class="pause-remaining">' + pauseLeft + '</span>' : ''}${resumeBtn}</td>`;
+      html += `<td class="nowrap" data-live-status="${this._esc(c.entity_id)}">${this._statusCellHtml(c, live)}</td>`;
       const tempSensor = c.indoor_temp_sensor || (this._config.settings || {}).indoor_temp_sensor;
       const tempState = tempSensor && this._hass?.states ? this._hass.states[tempSensor] : null;
       const tempVal = tempState && tempState.state !== "unavailable" && tempState.state !== "unknown" ? parseFloat(tempState.state) : null;
@@ -327,6 +352,8 @@ export const CoversMixin = (Base) => class extends Base {
   _updateLiveCells() {
     const root = this.shadowRoot;
     if (!root || !this._config) return;
+    const rearmAll = root.querySelector("[data-rearm-all]");
+    if (rearmAll) rearmAll.outerHTML = this._rearmAllHtml();
     const covers = this._config.covers || {};
     const liveCvrs = this._config.live_covers || {};
     for (const eid of Object.keys(covers)) {
@@ -343,45 +370,12 @@ export const CoversMixin = (Base) => class extends Base {
         }
         posCell.innerHTML = barHtml;
       }
-      // Status + pause remaining + resume button
+      // Status + pause remaining + resume / re-arm button
       const c = covers[eid];
       const sCell = root.querySelector('[data-live-status="' + CSS.escape(eid) + '"]');
       if (sCell && c) {
-        const st = c.status || "auto";
-        const badge = sCell.querySelector(".status-badge");
-        if (badge) {
-          badge.className = "status-badge status-" + st;
-          badge.textContent = this._t("status_" + st) || st;
-        }
-        let pauseSpan = sCell.querySelector(".pause-remaining");
-        let resumeBtn = sCell.querySelector(".resume-x");
-        if (st === "paused") {
-          if (live.pause_until) {
-            const txt = this._formatPauseRemaining(live.pause_until);
-            if (txt) {
-              if (!pauseSpan) {
-                pauseSpan = document.createElement("span");
-                pauseSpan.className = "pause-remaining";
-                sCell.appendChild(pauseSpan);
-              }
-              pauseSpan.textContent = txt;
-            } else if (pauseSpan) {
-              pauseSpan.remove();
-            }
-          }
-          if (!resumeBtn) {
-            resumeBtn = document.createElement("button");
-            resumeBtn.className = "btn-icon resume-x";
-            resumeBtn.dataset.action = "cover-resume";
-            resumeBtn.dataset.id = eid;
-            resumeBtn.title = this._t("cover_resume");
-            resumeBtn.textContent = "\u2715";
-            sCell.appendChild(resumeBtn);
-          }
-        } else {
-          if (pauseSpan) pauseSpan.remove();
-          if (resumeBtn) resumeBtn.remove();
-        }
+        const html = this._statusCellHtml(c, live);
+        if (sCell.innerHTML !== html) sCell.innerHTML = html;
       }
       // Cover name
       const nCell = root.querySelector('[data-live-name="' + CSS.escape(eid) + '"]');
@@ -532,6 +526,21 @@ export const CoversMixin = (Base) => class extends Base {
     try {
       const result = await this._ws("cover_automatic/cover/resume", { entity_id: entityId });
       this._updateConfigFromResult(result);
+    } catch (e) { console.error(e); this._showError(e); }
+  }
+
+  // Re-arm covers held by a safety rule (null = every held cover). Covers
+  // whose rule still matches are refused by the backend: say so.
+  async _onCoverRearm(entityIds) {
+    try {
+      const result = await this._ws("cover_automatic/cover/rearm", entityIds ? { entity_ids: entityIds } : {});
+      this._updateConfigFromResult(result);
+      const refused = (result && result.rearm && result.rearm.refused) || [];
+      if (refused.length) {
+        const covers = this._config.covers || {};
+        this._showToast(this._t("cover_rearm_refused").replace("{covers}",
+          refused.map(id => (covers[id] || {}).name || id).join(", ")), true);
+      }
     } catch (e) { console.error(e); this._showError(e); }
   }
 

@@ -18,6 +18,15 @@ pause_all:
 
 resume_all:
 
+rearm:
+  fields:
+    entity_id:
+      required: false
+      selector:
+        entity:
+          domain: cover
+          multiple: true
+
 set_scenario:
   fields:
     scenario:

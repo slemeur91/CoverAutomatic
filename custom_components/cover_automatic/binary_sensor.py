@@ -24,7 +24,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary sensor entities."""
     coordinator = entry.runtime_data.coordinator
-    async_add_entities([WindProtectionBinarySensor(coordinator, entry.entry_id)])
+    async_add_entities([
+        WindProtectionBinarySensor(coordinator, entry.entry_id),
+        SafetyRearmBinarySensor(coordinator, entry.entry_id),
+    ])
 
 
 class WindProtectionBinarySensor(CoordinatorEntity[CoverAutomaticCoordinator], BinarySensorEntity):
@@ -59,4 +62,34 @@ class WindProtectionBinarySensor(CoordinatorEntity[CoverAutomaticCoordinator], B
             "threshold": storage.wind_speed_threshold,
             "hysteresis": storage.wind_speed_hysteresis,
             "wind_sensor": storage.wind_sensor,
+        }
+
+
+class SafetyRearmBinarySensor(CoordinatorEntity[CoverAutomaticCoordinator], BinarySensorEntity):
+    """On while covers wait for a manual re-arm after a safety rule."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "safety_rearm"
+    _attr_icon = "mdi:shield-alert"
+
+    def __init__(self, coordinator: CoverAutomaticCoordinator, entry_id: str) -> None:
+        """Initialize the binary sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_{entry_id}_safety_rearm"
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry_id)}}
+
+    @property
+    def is_on(self) -> bool:
+        """Whether at least one cover waits for a re-arm."""
+        return bool(self.coordinator._latched())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Latched covers (names) and their count."""
+        covers = self.coordinator.storage.covers
+        latched = self.coordinator._latched()
+        return {
+            "count": len(latched),
+            "covers": [covers[e].name if e in covers else e for e in latched],
+            "entity_ids": list(latched),
         }

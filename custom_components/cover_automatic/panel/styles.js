@@ -417,6 +417,26 @@ export const PANEL_STYLES = `
     background: color-mix(in srgb, var(--ca-danger) 14%, transparent);
     color: var(--ca-danger);
   }
+  .status-safety {
+    background: var(--ca-danger);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .btn.btn-rearm {
+    margin-left: 6px;
+    color: var(--ca-danger);
+    border: 1px solid color-mix(in srgb, var(--ca-danger) 55%, transparent);
+    background: color-mix(in srgb, var(--ca-danger) 8%, transparent);
+  }
+  .btn.btn-rearm:hover:not(:disabled) { background: color-mix(in srgb, var(--ca-danger) 16%, transparent); }
+  .btn.btn-rearm:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-rearm[hidden] { display: none; }
+  .covers-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .rule-rearm-inline { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
+  .rule-rearm-inline[hidden] { display: none; }
+  .rule-rearm-inline label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
   .status-venting {
     background: color-mix(in srgb, var(--ca-info) 12%, transparent);
     color: var(--ca-info);

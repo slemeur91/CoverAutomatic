@@ -5,6 +5,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.3.0] - 2026-11-28
+
+### Added
+
+- Safety rule with manual re-arm (issue #4): option "Manual re-arm" of a safety rule, shown left of the safety switch only when the rule is a safety rule. Once the rule took a cover over, the cover stays at the rule's position after its conditions stop matching (smoke detector back to off): no other rule moves it and a manual move creates no pause. An open window and a higher safety rule keep the hand. The hold survives a restart; no new hold is created during the startup grace period. The hold is released when the rule is deleted, disabled, loses the option or no longer targets the cover.
+- Re-arm: button "Re-arm" next to the new red status "Safety" in the cover list, "Re-arm all (n)" right of "Add covers", and the same on the dashboard card ("n to re-arm" chip, "Re-arm all" and per-cover "Re-arm"). A re-armed cover returns to Auto (Manual with its automation off) and its rule applies right away. Re-arming is refused while the rule's conditions still match (button disabled, refusal logged).
+- Home Assistant: service `cover_automatic.rearm` (every held cover, or the given covers), button entity "Re-arm all", binary sensor "Safety re-arm needed" (count and covers in attributes), status sensor state "safety" with the attributes `safety_latched` and `rearm_blocked`.
+- Activity log: entries for a cover held until re-armed, re-armed, re-arm refused, and a hold released because the rule changed or was deleted.
+
+### Changed
+
+- Rule editor, Scenarios line: the scenarios stay on the left (wrapping when needed); manual re-arm and the safety switch are on the right, the safety switch last.
+
 ## [2.2.1] - 2026-11-20
 
 ### Changed

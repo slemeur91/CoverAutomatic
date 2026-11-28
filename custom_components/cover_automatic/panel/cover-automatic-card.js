@@ -54,6 +54,10 @@
       paused: "paused",
       manual: "manual",
       locked: "locked",
+      rearm: "Re-arm",
+      rearm_all: "Re-arm all",
+      to_rearm: "to re-arm",
+      rearm_blocked: "Safety rule still active",
       render_error: "Display error, retrying…",
       ed_show_header: "Show the global part (scenario, automation, statuses)",
       missing: "Covers not found (not managed by CoverAutomatic?): {ids}",
@@ -91,6 +95,10 @@
       paused: "pausiert",
       manual: "manuell",
       locked: "gesperrt",
+      rearm: "Zurücksetzen",
+      rearm_all: "Alle zurücksetzen",
+      to_rearm: "zurückzusetzen",
+      rearm_blocked: "Sicherheitsregel noch aktiv",
       render_error: "Anzeigefehler, neuer Versuch…",
       ed_show_header: "Globalen Teil anzeigen (Szenario, Automatik, Status)",
       missing: "Rollläden nicht gefunden (nicht von CoverAutomatic gesteuert?): {ids}",
@@ -128,6 +136,10 @@
       paused: "en pause",
       manual: "en manuel",
       locked: "verrouillé(s)",
+      rearm: "Réarmer",
+      rearm_all: "Tout réarmer",
+      to_rearm: "à réarmer",
+      rearm_blocked: "Règle de sécurité encore active",
       render_error: "Erreur d'affichage, nouvel essai…",
       ed_show_header: "Afficher la partie globale (scénario, automatisation, statuts)",
       missing: "Volets introuvables (non gérés par CoverAutomatic\u00A0?)\u00A0: {ids}",
@@ -148,6 +160,7 @@
     locked: "var(--error-color, #db4437)",
     venting: "var(--info-color, #039be5)",
     wind_protected: "var(--info-color, #039be5)",
+    safety: "var(--error-color, #db4437)",
   };
 
   // Candidate sensor ids, cached per registry object (hass.entities only
@@ -186,6 +199,7 @@
   const GLOBAL_KEYS = {
     scenario: "scenario", master_enabled: "master", wind_protection: "wind",
     covers_paused: "paused", covers_manual: "manual", covers_locked: "locked",
+    safety_rearm: "rearm",
   };
   // Icon of each Home Assistant weather state (information line)
   const WEATHER_ICONS = {
@@ -536,6 +550,14 @@
         const names = (s.attributes.covers || []).join(", ");
         chips.push(`<span class="chip${n ? " on" : " zero"}"${names ? ` title="${esc(names)}"` : ""}><ha-icon icon="${icon}"></ha-icon>${n} ${esc(t(hass, key))}</span>`);
       }
+      // Covers held by a safety rule until re-armed: count + re-arm all
+      const rearm = st(g.rearm);
+      const held = rearm ? Number(rearm.attributes.count) || 0 : 0;
+      if (held) {
+        const names = (rearm.attributes.covers || []).join(", ");
+        chips.push(`<span class="chip warn"${names ? ` title="${esc(names)}"` : ""}><ha-icon icon="mdi:shield-alert"></ha-icon>${held} ${esc(t(hass, "to_rearm"))}</span>`);
+        chips.push(`<button class="g-btn rearm-btn" data-rearm-all aria-label="${esc(t(hass, "rearm_all"))}"><ha-icon icon="mdi:shield-refresh"></ha-icon>${esc(t(hass, "rearm_all"))}</button>`);
+      }
       const paused = parseInt((st(g.paused) || {}).state, 10) || 0;
       const resume = `<button class="g-btn" data-resume-all ${paused ? "" : "disabled"} title="${esc(t(hass, "resume_all") + " – " + t(hass, "resume_all_title"))}" aria-label="${esc(t(hass, "resume_all"))}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button>`;
       if (!parts.length && !chips.length) return { controls: "", info: "", status: "" };
@@ -602,6 +624,10 @@
           : "";
         if (left || resume) pause = `<span class="pause">${left}${resume}</span>`;
       }
+      if (state === "safety") {
+        const blocked = a.rearm_blocked === true;
+        pause = `<button class="rearm-btn rearm-one" data-rearm="${esc(r.id)}"${blocked ? ` disabled title="${esc(t(hass, "rearm_blocked"))}"` : ""} aria-label="${esc(`${t(hass, "rearm")} – ${name}`)}"><ha-icon icon="mdi:shield-refresh"></ha-icon>${esc(t(hass, "rearm"))}</button>`;
+      }
       const invTip = a.inverted && raw != null ? ` title="${esc(t(hass, "inverted").replace("{raw}", raw))}"` : "";
       const rule = this._config.show_rule
         ? `<div class="rule${a.rule ? "" : " none"}"><span class="rule-text">${esc(a.rule || t(hass, "no_rule"))}</span>${a.safety_rule ? `<ha-icon icon="mdi:shield-alert" title="${esc(t(hass, "safety"))}"></ha-icon>` : ""}</div>`
@@ -658,6 +684,17 @@
         const ev = new Event("hass-more-info", { bubbles: true, composed: true });
         ev.detail = { entityId: more.dataset.more };
         this.dispatchEvent(ev);
+        return;
+      }
+      if (e.target.closest("[data-rearm-all]") && this._hass) {
+        Promise.resolve(this._hass.callService("cover_automatic", "rearm", {}))
+          .catch((err) => console.error("cover-automatic-card:", err));
+        return;
+      }
+      const rearm = e.target.closest("[data-rearm]");
+      if (rearm && this._hass) {
+        Promise.resolve(this._hass.callService("cover_automatic", "rearm", { entity_id: [rearm.dataset.rearm] }))
+          .catch((err) => console.error("cover-automatic-card:", err));
         return;
       }
       if (e.target.closest("[data-resume-all]") && this._hass) {
@@ -738,6 +775,10 @@
     .g-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 14px; border: 1px solid var(--primary-color); background: transparent; color: var(--primary-color); cursor: pointer; }
     .g-btn ha-icon { --mdc-icon-size: 16px; }
     .g-btn:disabled { opacity: .4; cursor: default; }
+    .rearm-btn { color: var(--error-color, #db4437); border-color: var(--error-color, #db4437); }
+    .rearm-one { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 12px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--error-color, #db4437); color: var(--error-color, #db4437); }
+    .rearm-one ha-icon { --mdc-icon-size: 14px; }
+    .rearm-one:disabled { opacity: .45; cursor: default; }
     .row.no-auto { grid-template-columns: minmax(0, 1.5fr) minmax(110px, 1.4fr) minmax(100px, auto); }
     .row.has-cmds { grid-template-columns: minmax(0, 1.6fr) minmax(90px, 1fr) minmax(100px, auto) auto 64px; }
     .row.has-cmds.no-auto { grid-template-columns: minmax(0, 1.6fr) minmax(90px, 1fr) minmax(100px, auto) auto; }

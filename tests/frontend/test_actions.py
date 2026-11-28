@@ -29,6 +29,12 @@ TRACER = (HERE / "action_tracer.js").read_text(encoding="utf-8")
 STATES = {
     "covers": "await tab('covers');",
     "cover-add": "await tab('covers'); await click('[data-action=\"cover-add-start\"]');",
+    # A cover held by a safety rule with manual re-arm
+    "covers-latched": (
+        "await tab('covers'); const el = window.__el;"
+        "Object.assign(el._config.live_covers['cover.volet_du_salon_nodeid_32_position'],"
+        " { safety_latched: 'alarme_incendie', rearm_blocked: false }); el._render(); await wait(60);"
+    ),
     # Living room cover: occupancy sensor and a measured travel time
     "cover-sheet": (
         "await tab('covers');"

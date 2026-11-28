@@ -129,6 +129,7 @@ class TestCoordinatorAccessors:
         c.engine._last_comfort_mode.get.return_value = None
         live = CoverAutomaticCoordinator.get_cover_live(c, EID)
         assert live == {"target_position": 30, "rule_id": "r", "rule_name": "Ombre", "safety": True,
-                        "pause_until": 5.0, "comfort_mode": None, "last_change": 3.0}
+                        "pause_until": 5.0, "comfort_mode": None, "last_change": 3.0,
+                        "safety_latched": None, "rearm_blocked": False}
         c.data = None
         assert CoverAutomaticCoordinator.get_cover_live(c, EID)["rule_id"] is None

@@ -100,6 +100,8 @@ V2 gathers all changes made since the original version 1.61.1.
 - **Safety rule**: it acts even when the cover is paused, in manual mode, wind protected or with automation off.
   It never overrides the lock of an open window and, between rules, priority decides.
   Typical use: the fire alarm.
+- **Manual re-arm** (option of a safety rule): after the alarm, the covers stay held until they are re-armed from
+  the panel, the card or the `rearm` service; the hold survives a restart.
 - **Do nothing**: a rule can leave the cover where it is instead of giving it a position. Placed above the others,
   it blocks the lower rules, shading included.
 - **Duplicate a rule**: the copy is created right below the original. ▲▼ buttons to order conditions, groups
@@ -580,13 +582,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.2.1
+2.3.0
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.2.1 (2026-11-20), based on the original version
+Latest version: v2.3.0 (2026-11-28), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.12](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.12).
 

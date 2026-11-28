@@ -412,3 +412,58 @@ def test_cover_wind_protection_option(mount) -> None:
     assert m.root("[data-wind-covers]").inner_text() == (
         f"Volets protégés du vent : {total - 1} sur {total} (option de la fiche de chaque volet, section Automatisation).")
     assert m.errors() == []
+
+
+def test_rule_manual_rearm_option(mount) -> None:
+    """Manual re-arm: offered only on a safety rule, left of the safety switch."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="alarme_incendie"]')
+    sel = lambda f: f'[data-action="rule-field"][data-id="alarme_incendie"][data-field="{f}"]'  # noqa: E731
+    box = m.root('[data-rule-rearm="alarme_incendie"]')
+    assert box.is_visible()
+    # Order on the line: re-arm box, then the safety switch at the far right
+    assert m.js("""(() => { const r = window.__el.shadowRoot;
+      const a = r.querySelector('[data-rule-rearm="alarme_incendie"]').getBoundingClientRect();
+      const b = r.querySelector('[data-rule-safety="alarme_incendie"] .toggle').getBoundingClientRect();
+      return a.right <= b.left; })()""")
+    toggle = m.root('[data-rule-safety="alarme_incendie"] .toggle')
+    toggle.click()
+    m.page.wait_for_timeout(100)
+    assert not m.root(sel("safety")).is_checked() and box.is_hidden()
+    toggle.click()
+    m.page.wait_for_timeout(100)
+    assert m.root(sel("safety")).is_checked() and box.is_visible()
+    m.root(sel("manual_rearm")).check()
+    m.click('[data-action="rule-save"][data-id="alarme_incendie"]')
+    m.page.wait_for_timeout(300)
+    saved = m.ws("cover_automatic/rule/update")[-1]
+    assert saved["safety"] is True and saved["manual_rearm"] is True
+    m.js("window.__el._config.rules.alarme_incendie.manual_rearm = true; window.__el._expandedRule = null; window.__el._ruleDraft = null; window.__el._render()")
+    assert "réarmement manuel" in m.root('.rule-row[data-rule-id="alarme_incendie"] .rule-safety-badge').inner_text()
+    assert m.errors() == []
+
+
+def test_covers_rearm_buttons(mount) -> None:
+    m = mount("fr")
+    m.tab("covers")
+    toolbar = m.root("[data-rearm-all]")
+    assert toolbar.is_hidden()
+    m.js(f"""(() => {{ const el = window.__el;
+      Object.assign(el._config.live_covers['{SALON}'], {{ safety_latched: 'alarme_incendie', rearm_blocked: false }});
+      el._render(); }})()""")
+    cell = m.root(f'[data-live-status="{SALON}"]')
+    assert cell.locator(".status-safety").inner_text().strip() == "Sécurité"
+    assert m.root("[data-rearm-all]").inner_text().strip() == "Tout réarmer (1)"
+    cell.locator('[data-action="cover-rearm"]').click()
+    m.page.wait_for_timeout(200)
+    assert m.ws("cover_automatic/cover/rearm")[-1]["entity_ids"] == [SALON]
+    # Still active alarm: the button is disabled
+    m.js(f"""(() => {{ const el = window.__el;
+      Object.assign(el._config.live_covers['{SALON}'], {{ safety_latched: 'alarme_incendie', rearm_blocked: true }});
+      el._updateLiveCells(); }})()""")
+    assert m.root(f'[data-live-status="{SALON}"] [data-action="cover-rearm"]').is_disabled()
+    m.root("[data-rearm-all]").click()
+    m.page.wait_for_timeout(200)
+    assert "entity_ids" not in m.ws("cover_automatic/cover/rearm")[-1]
+    assert m.errors() == []

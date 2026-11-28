@@ -588,6 +588,8 @@ async def ws_rule_add(
         scenario_ids=scenario_ids,
         safety=bool(msg.get("safety", False)) and not msg.get("no_action", False),
         no_action=bool(msg.get("no_action", False)),
+        manual_rearm=bool(msg.get("manual_rearm", False))
+        and bool(msg.get("safety", False)) and not msg.get("no_action", False),
     )
     if "priority" in msg:
         await storage.async_add_rule(rule)
@@ -672,8 +674,11 @@ async def ws_rule_update(
         scenario_ids=scenario_ids,
         group_operators=group_operators,
         # A "do nothing" rule is never a safety rule
-        safety=bool(msg.get("safety", existing.safety)) and not msg.get("no_action", existing.no_action),
+        safety=(safety := bool(msg.get("safety", existing.safety))
+                and not msg.get("no_action", existing.no_action)),
         no_action=bool(msg.get("no_action", existing.no_action)),
+        # Manual re-arm only on a safety rule
+        manual_rearm=bool(msg.get("manual_rearm", existing.manual_rearm)) and safety,
     )
     await storage.async_add_rule(updated)
     await _async_prepare_ha_conditions(coordinator)
@@ -1048,6 +1053,22 @@ async def ws_cover_resume(
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
 
+async def ws_cover_rearm(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    storage: CoverAutomaticStorage,
+    coordinator: CoverAutomaticCoordinator,
+) -> None:
+    """Handle cover_automatic/cover/rearm (all latched covers without entity_ids)."""
+    result = coordinator.rearm(msg.get("entity_ids"))
+    if result["rearmed"]:
+        await coordinator.async_request_refresh()
+    response = _build_config_response(storage, hass, coordinator)
+    response["rearm"] = result
+    connection.send_result(msg["id"], response)
+
+
 async def ws_get_log(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -1281,6 +1302,7 @@ def async_setup_api(
                 vol.Optional("scenario_ids"): [str],
                 vol.Optional("safety"): bool,
                 vol.Optional("no_action"): bool,
+                vol.Optional("manual_rearm"): bool,
             },
         ),
         (
@@ -1303,6 +1325,7 @@ def async_setup_api(
                 vol.Optional("scenario_ids"): [str],
                 vol.Optional("safety"): bool,
                 vol.Optional("no_action"): bool,
+                vol.Optional("manual_rearm"): bool,
             },
         ),
         (
@@ -1383,6 +1406,13 @@ def async_setup_api(
             ws_cover_resume,
             {
                 vol.Required("entity_id"): str,
+            },
+        ),
+        (
+            f"{DOMAIN}/cover/rearm",
+            ws_cover_rearm,
+            {
+                vol.Optional("entity_ids"): [str],
             },
         ),
         (
