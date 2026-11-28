@@ -479,6 +479,9 @@ class CoverConfig:
     name: str
     facade_id: str | None = None
     auto_enabled: bool = True
+    # Name set in the panel (False: follows the Home Assistant name). Covers
+    # stored before 2.4.0 keep their copied name as their own.
+    custom_name: bool = True
     pause_duration: int | None = None
     status: CoverStatus = CoverStatus.AUTO
     pause_until: float | None = None
@@ -527,6 +530,7 @@ class CoverConfig:
         return {
             "entity_id": self.entity_id,
             "name": self.name,
+            "custom_name": self.custom_name,
             "facade_id": self.facade_id,
             "auto_enabled": self.auto_enabled,
             "pause_duration": self.pause_duration,
@@ -581,6 +585,7 @@ class CoverConfig:
         return cls(
             entity_id=data["entity_id"],
             name=data["name"],
+            custom_name=_to_bool(data.get("custom_name"), True),
             facade_id=_entity_id(data.get("facade_id")),
             auto_enabled=_to_bool(data.get("auto_enabled"), True),
             # Minimum 1 minute (a 0 stored by an older version becomes 1)

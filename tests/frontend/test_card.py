@@ -110,3 +110,11 @@ def test_card_rearm(mount) -> None:
         {"domain": "cover_automatic", "service": "rearm", "data": {}},
     ]
     assert m.errors() == []
+
+
+def test_card_uses_the_coverautomatic_name(mount) -> None:
+    """Own name set in the panel wins over the Home Assistant name (issue #5)."""
+    m = mount("fr", mode="card", init_script=WITH_STATUS.replace(
+        'cover_name: "Volet du Salon"', 'cover_name: "Baie vitrée"'))
+    assert m.root(f'.name[data-more="{SALON}"]').inner_text() == "Baie vitrée"
+    assert m.errors() == []

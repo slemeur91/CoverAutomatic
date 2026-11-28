@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.4.0] - 2026-11-28
+
+### Added
+
+- Cover renaming (issue #5): pencil next to the name at the top of the cover sheet; Enter saves, Escape cancels. An empty name, the Home Assistant name itself, or "Back to the Home Assistant name", makes the cover follow its Home Assistant name again. A name already used by another cover is accepted with a warning.
+- The new name is used everywhere: Covers tab, dashboard card (the CoverAutomatic name now comes before the Home Assistant one), attribute `cover_name` of the status sensor, activity log, and the CoverAutomatic device of the cover. Entity ids never change, so automations and dashboards keep working. The devices also take the names of an imported configuration.
+
+### Changed
+
+- A cover without a name of its own follows its Home Assistant name, also when that name changes later (it used to be copied once when the cover was added). Covers added before 2.4.0 keep their name as their own name.
+
 ## [2.3.0] - 2026-11-28
 
 ### Added

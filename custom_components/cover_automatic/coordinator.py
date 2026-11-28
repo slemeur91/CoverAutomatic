@@ -33,6 +33,7 @@ from .coordinator_common import (
 )
 from .engine import RuleEngine
 from .latch import LatchMixin
+from .naming import NamingMixin
 from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .reload import ReloadMixin
@@ -51,7 +52,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
-    LatchMixin, DataUpdateCoordinator[dict[str, Any]],
+    LatchMixin, NamingMixin, DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
 
@@ -541,6 +542,8 @@ class CoverAutomaticCoordinator(
         except Exception:  # noqa: BLE001 -- never block the update cycle
             _LOGGER.exception("Failed to prepare Home Assistant conditions")
 
+        # Covers without a name of their own follow their Home Assistant name
+        self._follow_ha_names()
         # Sync cover statuses from sensors before evaluation
         self._sync_cover_statuses()
         self._log_scenario_change()
@@ -789,6 +792,7 @@ class CoverAutomaticCoordinator(
         never be driven again), a disabled one would stay AUTO until the next
         sync. Protective statuses are kept by resume_cover/set_cover_manual.
         """
+        self.sync_cover_device_names()
         for entity_id, cover_raw in list(self.storage._data.get("covers", {}).items()):
             if not isinstance(cover_raw, dict):
                 continue

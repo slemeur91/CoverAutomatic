@@ -377,7 +377,8 @@
 
     _name(id, status) {
       const cover = this._hass && this._hass.states[id];
-      return (cover && cover.attributes.friendly_name) || status.attributes.cover_name || id;
+      // CoverAutomatic name first (own name set in the panel, else the HA one)
+      return status.attributes.cover_name || (cover && cover.attributes.friendly_name) || id;
     }
 
     _position(row) {

@@ -467,3 +467,37 @@ def test_covers_rearm_buttons(mount) -> None:
     m.page.wait_for_timeout(200)
     assert "entity_ids" not in m.ws("cover_automatic/cover/rearm")[-1]
     assert m.errors() == []
+
+
+def test_cover_rename(mount) -> None:
+    m = mount("fr")
+    m.tab("covers")
+    m.page.locator("tr", has_text="Volet du Salon").first.click()
+    m.page.wait_for_timeout(300)
+    m.click(f'.slide-panel.open [data-action="cover-rename-start"][data-id="{SALON}"]')
+    field = m.root(".slide-panel.open [data-cover-name-input]")
+    assert field.input_value() == "Volet du Salon"
+    # Escape cancels the rename and keeps the sheet open
+    field.press("Escape")
+    m.page.wait_for_timeout(200)
+    assert m.root(".slide-panel.open [data-cover-name-input]").count() == 0
+    assert m.root(".slide-panel.open").count() == 1
+    assert not [c for c in m.ws("cover_automatic/cover/update") if "name" in c]
+    # Enter saves the typed name
+    m.click(f'.slide-panel.open [data-action="cover-rename-start"][data-id="{SALON}"]')
+    field = m.root(".slide-panel.open [data-cover-name-input]")
+    field.fill("Baie vitrée")
+    field.press("Enter")
+    m.page.wait_for_timeout(300)
+    saved = [c for c in m.ws("cover_automatic/cover/update") if "name" in c]
+    assert len(saved) == 1
+    assert saved[0]["entity_id"] == SALON and saved[0]["name"] == "Baie vitrée"
+    # Own name: the sheet offers the way back to the Home Assistant name
+    m.js(f"""(() => {{ const el = window.__el;
+      Object.assign(el._config.covers['{SALON}'], {{ name: 'Baie vitrée', custom_name: true }});
+      el._render(); }})()""")
+    assert m.root(".slide-panel.open .cover-title-text").inner_text() == "Baie vitrée"
+    m.click(f'.slide-panel.open [data-action="cover-name-reset"][data-id="{SALON}"]')
+    m.page.wait_for_timeout(300)
+    assert [c for c in m.ws("cover_automatic/cover/update") if "name" in c][-1]["name"] == ""
+    assert m.errors() == []

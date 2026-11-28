@@ -188,6 +188,11 @@ export const SlideCoverMixin = (Base) => class extends Base {
   // show the server value unless the user changed it meanwhile.
   _onSlideFocusOut(e) {
     const el = e.target;
+    // Leaving the name field saves it (Enter/Escape already ended the edit)
+    if (el && el.matches && el.matches("[data-cover-name-input]")) {
+      this._commitCoverRename(el.dataset.id, el.value);
+      return;
+    }
     if (!el || !el._caStale) return;
     const stale = el._caStale;
     delete el._caStale;
@@ -203,6 +208,77 @@ export const SlideCoverMixin = (Base) => class extends Base {
     }
   }
 
+  /* ---------- Cover name (issue #5) ---------- */
+  // Name of the cover entity in Home Assistant (what an empty name falls back to).
+  _haCoverName(entityId) {
+    const st = this._hass && this._hass.states ? this._hass.states[entityId] : null;
+    const name = st && st.attributes ? st.attributes.friendly_name : null;
+    return (typeof name === "string" && name.trim()) ? name.trim() : entityId;
+  }
+
+  // Slide-out title: the name with a pencil, or the name field while renaming.
+  _renderCoverTitle(cover) {
+    const id = this._esc(cover.entity_id);
+    if (this._renamingCover === cover.entity_id) {
+      const value = this._renameDraft != null ? this._renameDraft : cover.name;
+      return `<div class="slide-title"><input type="text" class="cover-name-input" data-cover-name-input data-id="${id}"
+        maxlength="100" value="${this._esc(value)}" placeholder="${this._esc(this._haCoverName(cover.entity_id))}"
+        aria-label="${this._esc(this._t("cover_name"))}">
+        <span class="cover-name-hint">${this._esc(this._t("cover_name_hint"))}</span></div>`;
+    }
+    const haName = this._haCoverName(cover.entity_id);
+    const reset = cover.custom_name && cover.name !== haName
+      ? `<button type="button" class="btn-link cover-name-reset" data-action="cover-name-reset" data-id="${id}"
+          title="${this._esc(this._t("cover_name_reset_title"))}">${this._esc(this._t("cover_name_reset").replace("{name}", haName))}</button>`
+      : "";
+    return `<div class="slide-title"><h2><span class="cover-title-text">${this._esc(cover.name)}</span><button type="button"
+      class="btn-icon cover-rename" data-action="cover-rename-start" data-id="${id}"
+      title="${this._esc(this._t("cover_rename"))}" aria-label="${this._esc(this._t("cover_rename"))}">&#9998;</button></h2>${reset}</div>`;
+  }
+
+  _startCoverRename(entityId) {
+    const cover = (this._config.covers || {})[entityId];
+    if (!cover) return;
+    this._renamingCover = entityId;
+    this._renameDraft = cover.name;
+    this._render();
+    const input = this.shadowRoot.querySelector("[data-cover-name-input]");
+    if (input) { input.focus(); input.select(); }
+  }
+
+  _cancelCoverRename() {
+    if (!this._renamingCover) return;
+    this._renamingCover = null;
+    this._renameDraft = null;
+    this._render();
+  }
+
+  // Save the typed name (empty: back to the Home Assistant name).
+  async _commitCoverRename(entityId, value) {
+    if (this._renamingCover !== entityId) return;
+    this._renamingCover = null;
+    this._renameDraft = null;
+    const cover = (this._config.covers || {})[entityId];
+    const name = (value || "").trim();
+    if (!cover || (cover.custom_name && name === cover.name)) { this._render(); return; }
+    await this._saveCoverName(entityId, name);
+  }
+
+  async _saveCoverName(entityId, name) {
+    try {
+      const result = await this._ws("cover_automatic/cover/update", { entity_id: entityId, name });
+      this._updateConfigFromResult(result);
+      const saved = ((this._config.covers || {})[entityId] || {}).name || "";
+      const twin = Object.values(this._config.covers || {}).find(
+        c => c.entity_id !== entityId && (c.name || "").toLowerCase() === saved.toLowerCase());
+      if (twin) this._showToast(this._t("cover_name_duplicate").replace("{name}", saved), true);
+    } catch (e) {
+      console.error(e);
+      this._showError(e);
+      this._render();
+    }
+  }
+
   /* ---------- Slide-out for cover editing ---------- */
   _renderSlideOut() {
     const open = this._slideOpen && this._selectedCover;
@@ -214,7 +290,7 @@ export const SlideCoverMixin = (Base) => class extends Base {
     if (cover) {
       html += `<div class="slide-header">
         <button class="btn-icon slide-back" data-action="close-slide" title="${this._t("close")}" aria-label="${this._t("close")}">&#8592;</button>
-        <h2>${this._esc(cover.name)}</h2>
+        ${this._renderCoverTitle(cover)}
         <button class="btn-icon slide-close" data-action="close-slide" title="${this._t("close")}" aria-label="${this._t("close")}">&#10005;</button>
       </div>`;
       html += '<div class="slide-body">';

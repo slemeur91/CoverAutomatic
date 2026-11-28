@@ -502,16 +502,26 @@ export const PANEL_STYLES = `
   .slide-expand-bar { display: flex; justify-content: flex-end; margin: -8px 0 4px; }
   .slide-header .btn-icon:focus:not(:focus-visible) { outline: none; }
   .slide-close-bottom { display: none; }
+  .slide-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .slide-header h2 {
-    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     margin: 0;
     font-size: 18px;
     font-weight: 500;
   }
+  .slide-header h2 .cover-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .slide-header .cover-rename { flex-shrink: 0; font-size: 15px; opacity: 0.6; }
+  .slide-header .cover-rename:hover, .slide-header .cover-rename:focus-visible { opacity: 1; }
+  .slide-header .cover-name-reset { align-self: flex-start; font-size: 12px; padding: 0; }
+  .slide-header .cover-name-input {
+    font: inherit; font-size: 17px; font-weight: 500; width: 100%; box-sizing: border-box;
+    padding: 4px 8px; border: 1px solid var(--ca-primary); border-radius: 6px;
+    background: var(--ca-card-bg); color: inherit;
+  }
+  .slide-header .cover-name-hint { font-size: 12px; color: var(--ca-secondary-text); }
   .slide-body {
     flex: 1;
     overflow-y: auto;

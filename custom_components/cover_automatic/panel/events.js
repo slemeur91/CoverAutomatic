@@ -24,6 +24,11 @@ export const EventsMixin = (Base) => class extends Base {
     root.addEventListener("pointerup", (e) => this._leaveFieldOnTap(e));
     // Enter/Space activate non-native interactive elements (rows, sort headers)
     root.addEventListener("keydown", (e) => {
+      const nameEl = e.composedPath()[0];
+      if (nameEl && nameEl.matches && nameEl.matches("[data-cover-name-input]")) {
+        if (e.key === "Enter") { e.preventDefault(); this._commitCoverRename(nameEl.dataset.id, nameEl.value); }
+        return;
+      }
       if (e.key !== "Enter" && e.key !== " ") return;
       const el = e.composedPath()[0];
       if (!el || !el.closest) return;
@@ -40,6 +45,12 @@ export const EventsMixin = (Base) => class extends Base {
     if (this._confirmCallback) {
       e.stopPropagation();
       this._hideConfirm();
+      return;
+    }
+    if (this._renamingCover) {
+      // Escape in the name field: cancel the rename, keep the sheet open
+      e.stopPropagation();
+      this._cancelCoverRename();
       return;
     }
     if (this._slideOpen) {
@@ -134,6 +145,8 @@ export const EventsMixin = (Base) => class extends Base {
       case "covers-rearm-all": this._onCoverRearm(null); break;
       case "cover-command": this._onCoverCommand(actionEl.dataset.id, actionEl.dataset.cmd); break;
       case "cover-delete": this._onCoverDelete(actionEl.dataset.id); break;
+      case "cover-rename-start": this._startCoverRename(actionEl.dataset.id); break;
+      case "cover-name-reset": this._saveCoverName(actionEl.dataset.id, ""); break;
       case "select-cover":
         this._selectedCover = actionEl.dataset.id;
         this._slideOpen = true;
@@ -567,6 +580,7 @@ export const EventsMixin = (Base) => class extends Base {
   /* ---------- Input delegation ---------- */
   _handleInput(e) {
     const el = e.target;
+    if (el && el.matches && el.matches("[data-cover-name-input]")) { this._renameDraft = el.value; return; }
 
     // Rule editor field marked invalid on save: unmark once corrected
     // (condition numbers are checked again just below).

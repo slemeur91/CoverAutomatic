@@ -84,6 +84,296 @@
   ],
   "state": []
  },
+ "cover-sheet-renamed|close-slide|click": {
+  "calls": [
+   "_render",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_slideClick",
+   "_slideHtml",
+   "_slideOpen"
+  ]
+ },
+ "cover-sheet-renamed|cover-add-start|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_addingCover"
+  ]
+ },
+ "cover-sheet-renamed|cover-command|click": {
+  "calls": [
+   "_onCoverCommand"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|cover-delete|click": {
+  "calls": [
+   "_onCoverDelete",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage",
+   "_slideClick"
+  ]
+ },
+ "cover-sheet-renamed|cover-input|change": {
+  "calls": [
+   "_debouncedCoverSave"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_saveTimers"
+  ]
+ },
+ "cover-sheet-renamed|cover-input|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|cover-name-reset|click": {
+  "calls": [
+   "_saveCoverName",
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_slideClick"
+  ]
+ },
+ "cover-sheet-renamed|cover-occ-add|click": {
+  "calls": [
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_slideClick"
+  ]
+ },
+ "cover-sheet-renamed|cover-occ-reset|click": {
+  "calls": [
+   "_onOccupancyStates",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_occPending",
+   "_saveTimers",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
+ "cover-sheet-renamed|cover-occ-toggle|click": {
+  "calls": [
+   "_onOccupancyStates",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_occPending",
+   "_saveTimers",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
+ "cover-sheet-renamed|cover-rename-start|click": {
+  "calls": [
+   "_slideElKey",
+   "_startCoverRename"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_renameDraft",
+   "_renamingCover",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
+ "cover-sheet-renamed|cover-resume|click": {
+  "calls": [
+   "_onCoverResume"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|cover-select|change": {
+  "calls": [
+   "_debouncedCoverSave"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_saveTimers"
+  ]
+ },
+ "cover-sheet-renamed|cover-select|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|cover-show-log|click": {
+  "calls": [
+   "_confirmLeaveRule",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_activeTab",
+   "_liveRefreshTimer",
+   "_logCover",
+   "_logLoading",
+   "_logLoadingCover",
+   "_logSeq",
+   "_selectedCover",
+   "_slideClick",
+   "_slideHtml",
+   "_slideOpen"
+  ]
+ },
+ "cover-sheet-renamed|cover-sort|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_coverSort"
+  ]
+ },
+ "cover-sheet-renamed|cover-toggle|click": {
+  "calls": [
+   "_debouncedCoverSave",
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_saveTimers",
+   "_slideClick"
+  ]
+ },
+ "cover-sheet-renamed|cover-travel-reset|click": {
+  "calls": [
+   "_onCoverTravelReset",
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_slideClick"
+  ]
+ },
+ "cover-sheet-renamed|cover-tristate|change": {
+  "calls": [
+   "_debouncedCoverSave"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_saveTimers"
+  ]
+ },
+ "cover-sheet-renamed|cover-tristate|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|covers-rearm-all|click": {
+  "calls": [
+   "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|goto-rule|click": {
+  "calls": [
+   "_render",
+   "_setExpandedRule",
+   "_stopLiveRefresh"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_activeTab",
+   "_liveRefreshTimer",
+   "_selectedCover",
+   "_slideHtml",
+   "_slideOpen"
+  ]
+ },
+ "cover-sheet-renamed|master-toggle|click": {
+  "calls": [
+   "_onMasterToggle"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|sections-toggle-all|click": {
+  "calls": [
+   "_render",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_expandedSections",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
+ "cover-sheet-renamed|select-cover|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|toggle-menu|click": {
+  "calls": [],
+  "dom": false,
+  "events": [
+   "hass-toggle-menu"
+  ],
+  "state": []
+ },
+ "cover-sheet-renamed|toggle-section|click": {
+  "calls": [
+   "_render",
+   "_slideElKey"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_expandedSections",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
  "cover-sheet|close-slide|click": {
   "calls": [
    "_render",
@@ -182,6 +472,20 @@
   "state": [
    "_occPending",
    "_saveTimers",
+   "_slideClick",
+   "_slideHtml"
+  ]
+ },
+ "cover-sheet|cover-rename-start|click": {
+  "calls": [
+   "_slideElKey",
+   "_startCoverRename"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_renameDraft",
+   "_renamingCover",
    "_slideClick",
    "_slideHtml"
   ]

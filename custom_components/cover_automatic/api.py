@@ -15,6 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, FACADE_PRESETS, SIGNAL_DATA_UPDATED
 from . import ha_condition as hac
+from .naming import ha_cover_name
 from .models import (
     MAX_CONDITION_GROUPS,
     Condition,
@@ -39,7 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Cover fields that can be updated via WS API
 _UPDATABLE_COVER_FIELDS = (
-    "name", "facade_id", "auto_enabled", "pause_duration",
+    "facade_id", "auto_enabled", "pause_duration",
     "lock_sensor", "lock_position", "vent_sensor", "vent_position",
     "inverted", "supports_tilt", "lock_tilt_position", "vent_tilt_position",
     "inverted_tilt", "indoor_temp_sensor",
@@ -382,6 +383,8 @@ async def ws_cover_update(
     for key in _UPDATABLE_COVER_FIELDS:
         if key in msg:
             raw[key] = msg[key]
+    # Own name (empty: back to the Home Assistant name), device renamed along
+    renamed = "name" in msg and coordinator.rename_cover(entity_id, msg["name"])
 
     # Sync facade.cover_ids if facade_id changed
     new_facade_id = raw.get("facade_id")
@@ -403,6 +406,9 @@ async def ws_cover_update(
     await storage.async_save()
     coordinator.refresh_state_tracking()
     wind_toggled = "wind_protection" in msg and msg["wind_protection"] != old_wind_protection
+    if renamed:
+        # Status sensors (cover_name, used by the card) and log names
+        coordinator.async_update_listeners()
     if auto_toggled or wind_toggled:
         # Evaluate now (like cover/resume): the switch, the status sensor and
         # the rule attributes show the new state without waiting for a cycle.
@@ -425,9 +431,8 @@ async def ws_cover_add(
     for entity_id in entity_ids:
         if entity_id in storage.covers:
             continue
-        state = hass.states.get(entity_id)
-        name = state.attributes.get("friendly_name", entity_id) if state else entity_id
-        cover = CoverConfig(entity_id=entity_id, name=name)
+        # No name of its own: it follows the Home Assistant name
+        cover = CoverConfig(entity_id=entity_id, name=ha_cover_name(hass, entity_id), custom_name=False)
         await storage.async_add_cover(cover, save=False)
         added = True
     if added:
@@ -1200,7 +1205,8 @@ def async_setup_api(
             ws_cover_update,
             {
                 vol.Required("entity_id"): str,
-                vol.Optional("name"): str,
+                # Own name, truncated to MAX_COVER_NAME (empty: Home Assistant name)
+                vol.Optional("name"): vol.All(str, vol.Length(max=500)),
                 vol.Optional("facade_id"): vol.Any(str, None),
                 vol.Optional("auto_enabled"): bool,
                 # None follows the global pause duration

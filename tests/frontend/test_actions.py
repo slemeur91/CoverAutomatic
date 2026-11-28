@@ -42,6 +42,13 @@ STATES = {
         "await click('.slide-panel.open [data-action=\"sections-toggle-all\"]');"
         "R().querySelector('[data-occ-other]').value = 'Absent';"
     ),
+    # Cover with a name of its own: the sheet offers the Home Assistant name back
+    "cover-sheet-renamed": (
+        "await tab('covers'); const el = window.__el;"
+        "Object.assign(el._config.covers['cover.volet_du_salon_nodeid_32_position'],"
+        " { name: 'Baie vitrée', custom_name: true });"
+        "await click('[data-action=\"select-cover\"][data-id=\"cover.volet_du_salon_nodeid_32_position\"]');"
+    ),
     "facades": "await tab('facades');",
     "facade-edit": "await tab('facades'); await click('[data-action=\"facade-edit\"]');",
     "facade-add": "await tab('facades'); await click('[data-action=\"facade-add-start\"]');",

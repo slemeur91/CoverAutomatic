@@ -176,6 +176,8 @@ class TrackingMixin:
         new_state = event.data.get("new_state")
 
         if entity_id in self.storage._data.get("covers", {}):
+            if new_state is not None and self._follow_ha_name(entity_id, new_state):
+                self.async_update_listeners()
             self._handle_cover_state_change(entity_id, old_state, new_state)
             # A managed cover may also feed a rule condition
             if self._is_rule_entity(entity_id):
