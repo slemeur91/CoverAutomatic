@@ -104,6 +104,8 @@ V2 gathers all changes made since the original version 1.61.1.
   the panel, the card or the `rearm` service; the hold survives a restart.
 - **Rename a cover**: pencil next to the name in its sheet; the name is used everywhere (panel, card, device).
   Without a name of its own, the cover follows its Home Assistant name.
+- **Choice of how a pause ends**: after a duration, at the next rule change, or whichever comes first (the duration
+  is then the maximum). Global setting, can be changed per cover.
 - **Stability duration**: "For at least (min)" in the integration's own conditions (sun, temperatures, occupancy,
   weather…); the condition only counts once met without interruption for that long.
 - **Do nothing**: a rule can leave the cover where it is instead of giving it a position. Placed above the others,
@@ -341,7 +343,7 @@ uses the default value from the **Settings**.
 | **General** | Automation enabled, facade, invert the open/close direction, inverted tilt |
 | **Window** | *Open window*: sensor, **keep the current position** or move to the lock position (and its tilt). *Tilted window*: sensor, venting position (and its tilt) |
 | **Room** | Indoor temperature sensor; own cold / hot setpoints and hysteresis for profile A and for profile B; occupancy sensor and "room occupied" states |
-| **Automation** | Pause duration, resume when the position matches the rule, minimum position change, minimum delay between changes, **cover travel time** (entered or measured) |
+| **Automation** | End and duration of the pause, resume when the position matches the rule, minimum position change, minimum delay between changes, **cover travel time** (entered or measured) |
 
 The "Show this cover's log" button opens the log filtered on this cover.
 
@@ -586,13 +588,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.4.1
+2.5.0
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.4.1 (2026-11-29), based on the original version
+Latest version: v2.5.0 (2026-12-01), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.12](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.12).
 

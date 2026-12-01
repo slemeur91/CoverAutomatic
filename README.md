@@ -105,6 +105,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   réarmement depuis le panneau, la carte ou le service `rearm` ; le blocage survit à un redémarrage.
 - **Renommer un volet** : crayon à côté du nom dans sa fiche ; le nom sert partout (panneau, carte, appareil). Sans
   nom propre, le volet suit son nom Home Assistant.
+- **Fin de la pause au choix** : après une durée, au prochain changement de règle, ou au premier des deux (la durée
+  est alors un maximum). Réglage global, modifiable par volet.
 - **Durée de stabilité** : « Depuis au moins (min) » dans les conditions de l'intégration (soleil, températures,
   occupation, météo…) ; la condition ne compte qu'une fois remplie sans interruption pendant cette durée.
 - **Ne rien faire** : une règle peut laisser le volet où il est au lieu de lui donner une position. Placée au-dessus
@@ -343,7 +345,7 @@ reprend la valeur par défaut des **Paramètres**.
 | **Général** | Automatisation activée, façade, inverser le sens ouverture/fermeture, inclinaison inversée |
 | **Fenêtre** | *Fenêtre ouverte* : capteur, **garder la position actuelle** ou aller à la position de verrouillage (et son inclinaison). *Fenêtre basculée* : capteur, position d'aération (et son inclinaison) |
 | **Pièce** | Capteur de température intérieure ; consignes froide / chaude et hystérésis propres au volet pour le profil A et pour le profil B ; capteur d'occupation et états « pièce occupée » |
-| **Automatisation** | Durée de pause, reprise quand la position correspond à la règle, écart minimal de position, délai minimal entre changements, **durée de course du volet** (saisie ou mesurée) |
+| **Automatisation** | Fin et durée de la pause, reprise quand la position correspond à la règle, écart minimal de position, délai minimal entre changements, **durée de course du volet** (saisie ou mesurée) |
 
 Le bouton « Voir le journal de ce volet » ouvre le journal filtré sur ce volet.
 
@@ -441,7 +443,7 @@ Pour chaque volet géré, un appareil « CoverAutomatic *nom du volet* » regrou
 | `sensor` Position cible | Position demandée par la règle active (%) |
 | `sensor` Position (échelle des règles) | Position actuelle, inversée pour les volets inversés (%) |
 | `sensor` Mode confort | Trop froide / tempérée / trop chaude selon la température de la pièce et les consignes du profil actif |
-| `sensor` Fin de pause | Heure de fin de la pause en cours |
+| `sensor` Fin de pause | Heure de fin de la pause en cours (heure limite avec « Au premier des deux » ; vide sans limite de durée) |
 
 Pour chaque façade, un appareil « CoverAutomatic Façade *nom* » regroupe :
 
@@ -589,13 +591,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.4.1
+2.5.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.4.1 (2026-11-29), basée sur la version d'origine
+Dernière version : v2.5.0 (2026-12-01), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.12](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.12).
 

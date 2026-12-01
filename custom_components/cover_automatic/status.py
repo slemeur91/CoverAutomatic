@@ -18,10 +18,24 @@ from .coordinator_common import (
     RESUME_MATCH_GRACE,
     SETTLE_TIME,
 )
-from .models import CoverConfig, CoverStatus
+from .models import (
+    PAUSE_END_DURATION,
+    PAUSE_END_FIRST,
+    PAUSE_END_RULE,
+    CoverConfig,
+    CoverStatus,
+)
 
 # Same logger as the coordinator: the split does not change the log names
 _LOGGER = logging.getLogger(__package__ + ".coordinator")
+
+
+# Logbook text of a new pause, by the way it ends
+_PAUSED_TEXTS = {
+    PAUSE_END_DURATION: "paused",
+    PAUSE_END_RULE: "paused_rule",
+    PAUSE_END_FIRST: "paused_first",
+}
 
 
 class StatusMixin:
@@ -78,14 +92,13 @@ class StatusMixin:
             self._paused_at[cover.entity_id] = common.time_mod.monotonic()
             self._log(LOG_EVENT_STATUS, cover.entity_id, f"{prev.value} -> paused",
                       {"key": "status_change", "from": prev.value, "to": "paused", **(details or {})})
-        duration = cover.pause_duration if cover.pause_duration is not None else self.storage.pause_duration
-        pause_until = common.dt_util.now().timestamp() + (duration * 60)
+        mode, duration, pause_until, pause_rule = self._new_pause_end(cover)
         self.storage.update_cover_status(
-            cover.entity_id, CoverStatus.PAUSED.value, pause_until
+            cover.entity_id, CoverStatus.PAUSED.value, pause_until, pause_rule
         )
         if prev != CoverStatus.PAUSED:
             self._logbook(
-                i18n.text(self.hass, "paused", minutes=duration) + i18n.pause_details(self.hass, details),
+                i18n.text(self.hass, _PAUSED_TEXTS[mode], minutes=duration) + i18n.pause_details(self.hass, details),
                 cover.entity_id,
             )
         if self.data is not None:

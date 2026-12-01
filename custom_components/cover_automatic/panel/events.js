@@ -377,6 +377,8 @@ export const EventsMixin = (Base) => class extends Base {
       if (out) out.innerHTML = this._thresholdEntityValue(el.value.trim());
     }
 
+    if (el.matches('[data-settings-field="pause_end_mode"]')) this._syncPauseDuration();
+
     // Master toggle
     if (el.matches('[data-action="master-toggle"]')) {
       this._onMasterToggle(el.checked, el);
@@ -385,6 +387,12 @@ export const EventsMixin = (Base) => class extends Base {
     // Cover select (dropdown) changes
     if (el.matches('[data-action="cover-select"]')) {
       this._debouncedCoverSave(el.dataset.id, el.dataset.field, el.value || null);
+      if (el.dataset.field === "pause_end_mode") {
+        // The duration is not used when a pause only ends at a rule change
+        const row = this.shadowRoot.querySelector(`[data-cover-pause-duration="${CSS.escape(el.dataset.id)}"]`);
+        const mode = el.value || (this._config.settings || {}).pause_end_mode;
+        if (row) row.hidden = mode === "rule";
+      }
       return;
     }
 

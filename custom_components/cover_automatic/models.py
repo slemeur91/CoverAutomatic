@@ -187,6 +187,14 @@ class ConditionType(StrEnum):
     HA_CONDITION = "ha_condition"
 
 
+# How a pause ends: after its duration, at the next change of winning rule,
+# or whichever comes first (the duration is then the maximum).
+PAUSE_END_DURATION = "duration"
+PAUSE_END_RULE = "rule"
+PAUSE_END_FIRST = "first"
+PAUSE_END_MODES = (PAUSE_END_DURATION, PAUSE_END_RULE, PAUSE_END_FIRST)
+MAX_PAUSE_MINUTES = 1440
+
 # Conditions that accept a stability duration (params["for_minutes"]): the
 # condition only counts once it has stayed met that long, like the "for:" of
 # a native HA condition. Time-of-day and calendar conditions have none.
@@ -518,6 +526,11 @@ class CoverConfig:
     pause_duration: int | None = None
     status: CoverStatus = CoverStatus.AUTO
     pause_until: float | None = None
+    # Runtime: rule winning when the pause started ("" = none), None when
+    # the pause does not end with a rule change
+    pause_rule: str | None = None
+    # How a pause ends (PAUSE_END_MODES; None = follow the global setting)
+    pause_end_mode: str | None = None
     lock_sensor: str | None = None
     lock_position: int | None = None
     vent_sensor: str | None = None
@@ -569,6 +582,8 @@ class CoverConfig:
             "pause_duration": self.pause_duration,
             "status": self.status.value,
             "pause_until": self.pause_until,
+            "pause_rule": self.pause_rule,
+            "pause_end_mode": self.pause_end_mode,
             "lock_sensor": self.lock_sensor,
             "lock_position": self.lock_position,
             "vent_sensor": self.vent_sensor,
@@ -625,6 +640,8 @@ class CoverConfig:
             pause_duration=_to_int(data.get("pause_duration"), None, lo=1),
             status=status,
             pause_until=_to_float(data.get("pause_until"), None),
+            pause_rule=rule if isinstance(rule := data.get("pause_rule"), str) else None,
+            pause_end_mode=mode if (mode := data.get("pause_end_mode")) in PAUSE_END_MODES else None,
             lock_sensor=_entity_id(data.get("lock_sensor")),
             lock_position=_position(data.get("lock_position"), None),
             vent_sensor=_entity_id(data.get("vent_sensor")),

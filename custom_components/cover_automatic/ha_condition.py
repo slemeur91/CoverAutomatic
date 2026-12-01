@@ -55,6 +55,27 @@ def config_key(config: Any) -> str:
     return json.dumps(config, sort_keys=True, default=str)
 
 
+def longest_for(config: Any) -> float:
+    """Longest "for:" duration (seconds) in a condition config, nested ones included.
+
+    A duration that is not fixed (template) counts as 0.
+    """
+    if isinstance(config, list):
+        return max((longest_for(item) for item in config), default=0.0)
+    if not isinstance(config, dict):
+        return 0.0
+    longest = 0.0
+    for key, value in config.items():
+        if key == "for":
+            try:
+                longest = max(longest, cv.positive_time_period(value).total_seconds())
+            except (vol.Invalid, TypeError, ValueError, OverflowError):
+                continue
+        else:
+            longest = max(longest, longest_for(value))
+    return longest
+
+
 def parse_yaml(text: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Parse YAML text into a condition config.
 

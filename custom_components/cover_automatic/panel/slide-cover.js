@@ -1,6 +1,8 @@
 // CoverAutomatic panel -- Cover sheet (slide-out panel) and its sections.
 // Mixin of CoverAutomaticPanel (see cover-automatic-panel.js).
 
+import { PAUSE_END_MODES } from "./constants.js";
+
 export const SlideCoverMixin = (Base) => class extends Base {
   _slideHasFocus() {
     const a = this.shadowRoot && this.shadowRoot.activeElement;
@@ -440,9 +442,18 @@ export const SlideCoverMixin = (Base) => class extends Base {
       html += this._renderSection("automation", this._t("cover_section_automation"), () => {
         let s = '';
         const globalPause = cs.pause_duration ?? 10;
+        const globalMode = cs.pause_end_mode || "duration";
         s += `<div class="form-group">
+          <label>${this._t("pause_end_mode")}</label>
+          <select data-action="cover-select" data-id="${cid}" data-field="pause_end_mode">
+            <option value="">${this._esc(this._t("tristate_global").replace("{value}", this._t("pause_end_" + globalMode)))}</option>
+            ${PAUSE_END_MODES.map(m => `<option value="${m}"${m === cover.pause_end_mode ? " selected" : ""}>${this._esc(this._t("pause_end_" + m))}</option>`).join("")}
+          </select>
+          ${this._hint("pause_end_mode_hint")}
+        </div>`;
+        s += `<div class="form-group" data-cover-pause-duration="${cid}"${(cover.pause_end_mode || globalMode) === "rule" ? " hidden" : ""}>
           <label>${this._t("cover_pause_duration")}</label>
-          <input type="number" min="1" max="480" value="${this._num(cover.pause_duration)}" placeholder="${globalPause}" data-action="cover-input" data-id="${cid}" data-field="pause_duration">
+          <input type="number" min="1" max="1440" value="${this._num(cover.pause_duration)}" placeholder="${globalPause}" data-action="cover-input" data-id="${cid}" data-field="pause_duration">
           <div class="ha-help">${this._esc(this._t("cover_default_note").replace("{v}", globalPause + " min"))}</div>
           ${this._hint("cover_pause_duration_hint")}
         </div>`;
@@ -595,11 +606,13 @@ export const SlideCoverMixin = (Base) => class extends Base {
       win.push(this._t("cover_sum_tilted").replace("{v}", (cover.vent_position ?? s.vent_position ?? 30) + " %"));
     }
 
-    const auto = [this._t("cover_sum_pause").replace("{n}", cover.pause_duration ?? s.pause_duration ?? 10)];
+    const auto = [(cover.pause_end_mode || s.pause_end_mode) === "rule"
+      ? this._t("cover_sum_pause_rule")
+      : this._t("cover_sum_pause").replace("{n}", cover.pause_duration ?? s.pause_duration ?? 10)];
     const travel = [cover.travel_time, cover.measured_travel_time, s.default_travel_time]
       .find(v => typeof v === "number" && v > 0);
     if (travel) auto.push(this._t("cover_sum_travel").replace("{n}", Math.round(travel)));
-    const own = ["pause_duration", "min_position_change", "min_time_between_changes", "travel_time"]
+    const own = ["pause_duration", "pause_end_mode", "min_position_change", "min_time_between_changes", "travel_time"]
       .filter(k => cover[k] != null).length;
     auto.push(own ? this._t("cover_sum_own").replace("{n}", own) : this._t("cover_sum_all_global"));
     if (cover.wind_protection === false) auto.push(this._t("cover_sum_no_wind"));

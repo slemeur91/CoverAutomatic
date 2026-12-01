@@ -34,7 +34,7 @@ class TestExport:
         storage._data = _minimal()
         cover = storage.get_export_data()["covers"]["cover.a"]
         # Runtime state is not exported (the learned travel time is)
-        runtime = {"status", "pause_until", "last_position_change"}
+        runtime = {"status", "pause_until", "pause_rule", "last_position_change"}
         assert set(cover) == set(CoverConfig(entity_id="x", name="x").to_dict()) - runtime
         assert cover["comfort_hysteresis_b"] is None
         assert "sun_heating_ignore" not in cover

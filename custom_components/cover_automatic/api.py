@@ -18,6 +18,8 @@ from . import ha_condition as hac
 from .naming import ha_cover_name
 from .models import (
     MAX_CONDITION_GROUPS,
+    MAX_PAUSE_MINUTES,
+    PAUSE_END_MODES,
     Condition,
     ConditionType,
     CoverConfig,
@@ -40,7 +42,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Cover fields that can be updated via WS API
 _UPDATABLE_COVER_FIELDS = (
-    "facade_id", "auto_enabled", "pause_duration",
+    "facade_id", "auto_enabled", "pause_duration", "pause_end_mode",
     "lock_sensor", "lock_position", "vent_sensor", "vent_position",
     "inverted", "supports_tilt", "lock_tilt_position", "vent_tilt_position",
     "inverted_tilt", "indoor_temp_sensor",
@@ -58,7 +60,7 @@ _SETTINGS_FIELDS = (
     "enabled",
     "outdoor_temp_sensor", "indoor_temp_sensor", "weather_entity",
     "comfort_temp_min", "comfort_temp_max", "comfort_hysteresis",
-    "threshold_hysteresis", "pause_duration",
+    "threshold_hysteresis", "pause_duration", "pause_end_mode",
     "lock_position", "vent_position", "lock_tilt_position", "vent_tilt_position",
     "min_position_change", "min_time_between_changes",
     "house_rotation", "active_scenario",
@@ -181,6 +183,7 @@ def _build_config_response(
             "comfort_hysteresis": storage.comfort_hysteresis,
             "threshold_hysteresis": storage.threshold_hysteresis,
             "pause_duration": storage.pause_duration,
+            "pause_end_mode": storage.pause_end_mode,
             "lock_position": storage.lock_position,
             "vent_position": storage.vent_position,
             "lock_tilt_position": storage.lock_tilt_position,
@@ -1210,7 +1213,10 @@ def async_setup_api(
                 vol.Optional("facade_id"): vol.Any(str, None),
                 vol.Optional("auto_enabled"): bool,
                 # None follows the global pause duration
-                vol.Optional("pause_duration"): vol.Any(vol.All(int, vol.Range(min=1, max=480)), None),
+                vol.Optional("pause_duration"): vol.Any(
+                    vol.All(int, vol.Range(min=1, max=MAX_PAUSE_MINUTES)), None
+                ),
+                vol.Optional("pause_end_mode"): vol.Any(vol.In(PAUSE_END_MODES), None),
                 vol.Optional("lock_sensor"): _optional_entity_id,
                 vol.Optional("lock_position"): vol.Any(vol.All(int, vol.Range(min=0, max=100)), None),
                 vol.Optional("vent_sensor"): _optional_entity_id,

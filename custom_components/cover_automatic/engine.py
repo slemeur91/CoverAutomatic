@@ -159,12 +159,14 @@ class RuleEngine:
         self._last_comfort_profile.pop(entity_id, None)
 
     def evaluate_cover(
-        self, cover: CoverConfig, *, safety_only: bool = False
+        self, cover: CoverConfig, *, safety_only: bool = False, skip_safety: bool = False
     ) -> CoverTarget | None:
         """Evaluate rules for a cover and return target position/tilt.
 
         safety_only=True considers safety rules only (covers that are paused,
         manual, wind protected or with the automation disabled).
+        skip_safety=True leaves the safety rules out (rule change that ends a
+        pause, see pause.py).
 
         Among matching rules the highest priority wins, ties broken by rule
         id. The safety flag never changes that order: it only lets a rule act
@@ -185,7 +187,7 @@ class RuleEngine:
             if not rule.enabled:
                 continue
 
-            if safety_only and not rule.safety:
+            if rule.safety if skip_safety else (safety_only and not rule.safety):
                 continue
 
             if not self._rule_applies_to_cover(rule, cover):
@@ -221,6 +223,23 @@ class RuleEngine:
             rule_name=winner.name,
             safety=bool(winner.safety),
         )
+
+    def longest_duration(self, cover: CoverConfig) -> float:
+        """Longest condition duration (seconds) among the rules of a cover.
+
+        Integration conditions (for_minutes) and the "for:" of native Home
+        Assistant conditions, safety rules and inactive rules left out.
+        """
+        scenario = resolve_active_scenario(self.storage.active_scenario, self.storage.scenarios)
+        return max((
+            hac.longest_for(c.params.get("config")) if c.type == ConditionType.HA_CONDITION
+            else c.for_minutes * 60.0
+            for rule in self.storage.rules.values()
+            if rule.enabled and not rule.safety
+            and self._rule_applies_to_cover(rule, cover)
+            and self._rule_active_in_scenario(rule, scenario)
+            for c in rule.conditions
+        ), default=0.0)
 
     # ------------------------------------------------------------------
     # Native Home Assistant conditions

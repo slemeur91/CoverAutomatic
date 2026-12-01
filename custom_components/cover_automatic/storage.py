@@ -15,6 +15,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import LOG_RETENTION_DAYS, LOG_STORAGE_KEY, STORAGE_KEY, STORAGE_VERSION
 from .models import (
+    MAX_PAUSE_MINUTES,
+    PAUSE_END_DURATION,
+    PAUSE_END_MODES,
     Condition,
     CoverConfig,
     Facade,
@@ -51,6 +54,7 @@ GLOBAL_SETTING_KEYS = (
         "comfort_hysteresis",
         "threshold_hysteresis",
         "pause_duration",
+        "pause_end_mode",
         "lock_position",
         "vent_position",
         "lock_tilt_position",
@@ -150,7 +154,8 @@ SETTING_VALIDATORS: dict[str, Any] = {
     "comfort_temp_max_b": _COMFORT_TEMP,
     "comfort_hysteresis_b": finite_range(0.1, 5.0),
     "threshold_hysteresis": finite_range(0, 5.0),
-    "pause_duration": int_range(1, 480),
+    "pause_duration": int_range(1, MAX_PAUSE_MINUTES),
+    "pause_end_mode": vol.In(PAUSE_END_MODES),
     "lock_position": int_range(0, 100),
     "vent_position": int_range(0, 100),
     "lock_tilt_position": vol.Any(None, int_range(0, 100)),
@@ -255,7 +260,7 @@ def settings_cross_error(
 # Per-cover runtime state: kept from this installation on import, never
 # taken from the file (a stale pause or lock would not match the automation),
 # and not exported.
-_COVER_RUNTIME_FIELDS = ("status", "pause_until", "last_position_change")
+_COVER_RUNTIME_FIELDS = ("status", "pause_until", "pause_rule", "last_position_change")
 
 # Per-cover learned values: exported (a restore on a new installation keeps
 # them), taken from the file on import only for covers that do not exist
@@ -859,6 +864,17 @@ class CoverAutomaticStorage:
         self._data["pause_duration"] = int(value)
 
     @property
+    def pause_end_mode(self) -> str:
+        """How a pause ends (PAUSE_END_MODES; per-cover override wins)."""
+        mode = self._setting("pause_end_mode", PAUSE_END_DURATION)
+        return mode if mode in PAUSE_END_MODES else PAUSE_END_DURATION
+
+    @pause_end_mode.setter
+    def pause_end_mode(self, value: str) -> None:
+        """Set how a pause ends by default."""
+        self._data["pause_end_mode"] = value
+
+    @property
     def lock_position(self) -> int:
         """Get global default lock position."""
         return self._setting("lock_position", 100)
@@ -1267,7 +1283,7 @@ class CoverAutomaticStorage:
     async def async_rename_rule(self, old_id: str, new_id: str, *, save: bool = True) -> bool:
         """Move a rule to a new id, keeping its position and references.
 
-        Scenario rules_disabled entries follow the new id. Returns False
+        Scenario rules_disabled entries and running pauses follow the new id. Returns False
         (nothing changed) when old_id is unknown or new_id is already taken.
         """
         rules = self._data.get("rules", {})
@@ -1284,8 +1300,13 @@ class CoverAutomaticStorage:
                 scenario_data["rules_disabled"] = [
                     new_id if rid == old_id else rid for rid in disabled
                 ]
+        # Rule the running pauses started with: a rename is no rule change
+        for cover_data in self._data.get("covers", {}).values():
+            if cover_data.get("pause_rule") == old_id:
+                cover_data["pause_rule"] = new_id
         self._cache_rules = None
         self._cache_scenarios = None
+        self._cache_covers = None
         if save:
             await self.async_save()
         return True
@@ -1626,15 +1647,18 @@ class CoverAutomaticStorage:
             ]
 
     def update_cover_status(
-        self, entity_id: str, status: str, pause_until: float | None = None
+        self, entity_id: str, status: str, pause_until: float | None = None,
+        pause_rule: str | None = None,
     ) -> None:
         """Update cover status directly in storage data.
 
-        Triggers a debounced save to persist changes.
+        pause_until / pause_rule: how a pause ends (see pause.py); any other
+        status clears both. Triggers a debounced save to persist changes.
         """
         if entity_id in self._data.get("covers", {}):
             self._data["covers"][entity_id]["status"] = status
             self._data["covers"][entity_id]["pause_until"] = pause_until
+            self._data["covers"][entity_id]["pause_rule"] = pause_rule
             self._cache_covers = None
             self._schedule_save()
 

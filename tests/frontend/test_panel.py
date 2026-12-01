@@ -525,3 +525,58 @@ def test_condition_duration(mount) -> None:
     saved = m.ws("cover_automatic/rule/update")[-1]
     assert saved["conditions"][0]["params"]["for_minutes"] == 10
     assert m.errors() == []
+
+
+def test_pause_end_setting(mount) -> None:
+    """Settings: the duration is hidden (and kept) for "next rule change" only."""
+    m = mount("fr")
+    m.js("window.__el._activeTab = 'settings'; window.__el._settingsSection = 'automation'; window.__el._render()")
+    mode = m.root('[data-settings-field="pause_end_mode"]')
+    if mode.count() == 0:
+        m.click('[data-section="automation"]')
+    duration = m.root('[data-settings-field="pause_duration"]')
+    assert mode.input_value() == "duration" and duration.is_visible()
+    assert duration.get_attribute("max") == "1440"
+    duration.fill("2.5")
+    mode.select_option("rule")
+    assert duration.is_hidden()
+    # An invalid duration, now hidden, does not block saving
+    m.js("window.__el._onSettingsSave()")
+    m.page.wait_for_timeout(300)
+    saved = m.ws("cover_automatic/settings/update")[-1]
+    assert saved["pause_end_mode"] == "rule" and "pause_duration" not in saved
+    m.js("window.__el._settingsDraft = null; window.__el._settingsDomStale = true; window.__el._render()")
+    mode.select_option("rule")
+    # The unsaved choice survives a re-render
+    m.js("window.__el._render()")
+    assert mode.input_value() == "rule" and duration.is_hidden()
+    mode.select_option("first")
+    assert duration.is_visible()
+    m.js("window.__el._onSettingsSave()")
+    m.page.wait_for_timeout(300)
+    saved = m.ws("cover_automatic/settings/update")[-1]
+    assert saved["pause_end_mode"] == "first" and "pause_duration" not in saved
+    assert m.errors() == []
+
+
+def test_pause_end_cover(mount) -> None:
+    """Cover sheet: own choice or Global; no countdown without a time limit."""
+    m = mount("fr")
+    m.js(f"""(() => {{ const el = window.__el;
+        el._config.covers['{SALON}'].status = 'paused';
+        el._config.live_covers['{SALON}'] = {{ ...el._config.live_covers['{SALON}'], pause_until: null }};
+        el._render(); }})()""")
+    assert m.root(f'[data-action="cover-resume"][data-id="{SALON}"]').first.is_visible()
+    assert m.root(".pause-remaining").count() == 0
+    m.click(f'[data-action="select-cover"][data-id="{SALON}"]')
+    mode = m.root('[data-action="cover-select"][data-field="pause_end_mode"]')
+    if mode.count() == 0 or not mode.is_visible():
+        m.click('[data-section="automation"]')
+    duration = m.root('[data-action="cover-input"][data-field="pause_duration"]')
+    assert mode.input_value() == "" and duration.is_visible()
+    assert "Global (Après une durée)" in mode.inner_text()
+    mode.select_option("rule")
+    assert duration.is_hidden()
+    m.page.wait_for_timeout(800)
+    assert m.ws("cover_automatic/cover/update")[-1]["pause_end_mode"] == "rule"
+    assert m.errors() == []

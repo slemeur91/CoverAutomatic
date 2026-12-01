@@ -433,6 +433,7 @@ export const PANEL_STYLES = `
   .btn.btn-rearm:hover:not(:disabled) { background: color-mix(in srgb, var(--ca-danger) 16%, transparent); }
   .btn.btn-rearm:disabled { opacity: .45; cursor: not-allowed; }
   .btn-rearm[hidden] { display: none; }
+  .form-group[hidden] { display: none; }
   .covers-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .rule-rearm-inline { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
   .rule-rearm-inline[hidden] { display: none; }

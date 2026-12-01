@@ -118,9 +118,13 @@ export const DIRECTION_ARROWS = {
   west: "\u2192"
 };
 
+// How a pause ends (mirrors models.PAUSE_END_MODES): duration, next rule
+// change, or the first of the two.
+export const PAUSE_END_MODES = ["duration", "rule", "first"];
+
 // Integer cover settings and their range (cover/update schema: plain int).
 export const COVER_INT_LIMITS = {
-  pause_duration: [1, 480],
+  pause_duration: [1, 1440],
   lock_position: [0, 100],
   vent_position: [0, 100],
   lock_tilt_position: [0, 100],

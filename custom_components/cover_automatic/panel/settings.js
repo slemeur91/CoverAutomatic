@@ -1,6 +1,6 @@
 // CoverAutomatic panel -- Settings tab: sections, draft, save, backup.
 // Mixin of CoverAutomaticPanel (see cover-automatic-panel.js).
-import { POSITION_FIELDS, clampPosition } from "./constants.js";
+import { PAUSE_END_MODES, POSITION_FIELDS, clampPosition } from "./constants.js";
 
 export const SettingsMixin = (Base) => class extends Base {
   /* ============================================================
@@ -315,8 +315,15 @@ export const SettingsMixin = (Base) => class extends Base {
         <div class="opt-box">
         <div class="opt-box-title">${this._esc(this._t("settings_auto_box_pause"))}</div>
         <div class="form-group">
+          <label>${this._t("pause_end_mode")}</label>
+          <select data-settings-field="pause_end_mode">
+            ${PAUSE_END_MODES.map(m => `<option value="${m}"${m === (s.pause_end_mode || "duration") ? " selected" : ""}>${this._esc(this._t("pause_end_" + m))}</option>`).join("")}
+          </select>
+          ${hint(this._t("pause_end_mode_hint"))}
+        </div>
+        <div class="form-group" data-pause-duration${s.pause_end_mode === "rule" ? " hidden" : ""}>
           <label>${this._t("settings_pause_duration")}</label>
-          <input type="number" min="1" max="480" value="${this._num(s.pause_duration, 10)}" data-settings-field="pause_duration">
+          <input type="number" min="1" max="1440" value="${this._num(s.pause_duration, 10)}" data-settings-field="pause_duration">
           ${hint(this._t("settings_pause_duration_hint"))}
         </div>
         <div class="form-group">
@@ -500,6 +507,13 @@ export const SettingsMixin = (Base) => class extends Base {
     });
   }
 
+  // The pause duration is not used when a pause only ends at a rule change
+  _syncPauseDuration() {
+    const mode = this.shadowRoot?.querySelector('[data-settings-field="pause_end_mode"]');
+    const row = this.shadowRoot?.querySelector("[data-pause-duration]");
+    if (mode && row) row.hidden = mode.value === "rule";
+  }
+
   _applySettingsDraft() {
     const draft = this._settingsDraft;
     if (!draft || this._activeTab !== "settings" || !this.shadowRoot) return;
@@ -515,6 +529,7 @@ export const SettingsMixin = (Base) => class extends Base {
         if (input.id === "house-rotation-input") input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
+    this._syncPauseDuration();
   }
 
   async _onSettingsSave() {
@@ -582,6 +597,11 @@ export const SettingsMixin = (Base) => class extends Base {
     // silently truncate them (10.5 -> 10).
     const INTEGER = ["pause_duration", "lock_position", "vent_position", "lock_tilt_position",
       "vent_tilt_position", "min_position_change", "min_time_between_changes", "default_travel_time"];
+    // Hidden and unused with "next rule change": an invalid duration is left out
+    const endMode = data.pause_end_mode ?? (this._config.settings || {}).pause_end_mode;
+    if (endMode === "rule" && !(Number.isInteger(data.pause_duration) && data.pause_duration >= 1 && data.pause_duration <= 1440)) {
+      delete data.pause_duration;
+    }
     const badInt = INTEGER.find(f => data[f] != null && !Number.isInteger(data[f]));
     if (badInt) {
       const input = this.shadowRoot.querySelector(`[data-settings-field="${badInt}"]`);

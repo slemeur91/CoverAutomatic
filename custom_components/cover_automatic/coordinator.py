@@ -36,6 +36,7 @@ from .latch import LatchMixin
 from .naming import NamingMixin
 from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
+from .pause import PauseMixin, pause_running
 from .reload import ReloadMixin
 from .status import StatusMixin
 from .storage import ActivityLogStorage, CoverAutomaticStorage
@@ -52,7 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
-    LatchMixin, NamingMixin, DataUpdateCoordinator[dict[str, Any]],
+    LatchMixin, NamingMixin, PauseMixin, DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
 
@@ -269,8 +270,7 @@ class CoverAutomaticCoordinator(
         for entity_id, cover_data in data.get("covers", {}).items():
             stored_status = cover_data.get("status", "auto")
             if stored_status == CoverStatus.PAUSED.value:
-                pause_until = cover_data.get("pause_until")
-                if pause_until and common.dt_util.now().timestamp() < pause_until:
+                if pause_running(cover_data):
                     self._cover_states[entity_id] = CoverStatus.PAUSED
                     continue
             if stored_status in kept:
@@ -569,7 +569,9 @@ class CoverAutomaticCoordinator(
             target_tilt_position: int | None = None
             matching_rule_id: str | None = None
 
-            if not in_grace and status == CoverStatus.PAUSED and self._resume_on_match(cover):
+            if not in_grace and status == CoverStatus.PAUSED and (
+                self._end_pause_on_rule_change(cover) or self._resume_on_match(cover)
+            ):
                 status = self.get_cover_status(entity_id)
             engine_result, rearm_blocked = self._apply_safety_latch(
                 entity_id, status, self._evaluate_cover_rules(cover, status), in_grace

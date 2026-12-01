@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.0] - 2026-12-01
+
+### Added
+
+- End of a pause (original issue #10): setting "End of the pause", global (Settings › Automation) and per cover (Global or its own choice). "After a duration" (default) keeps the previous behaviour. "At the next rule change" keeps the pause, without a time limit, until another rule wins for the cover or none does. "Whichever comes first" adds the duration as the maximum. Rules are compared, not positions, and safety rules are left out. The pause ends in the update cycle that sees the change (once the cover has been still for 30 s when it is being moved); with a vent sensor open the cover goes back to venting. Resume on matching position, the resume buttons and services, safety rules, window lock and wind protection can still end it earlier.
+- Each pause keeps the way it was started with: a settings change applies to the next pause. A new manual move during the pause changes nothing; calling the `pause` or `pause_all` service again starts the pause over. Pauses survive a restart, an import and the renaming of their rule. After a restart, rules are compared only after the startup grace period plus the longest condition duration of the cover's rules ("For at least", and a fixed "for:" of Home Assistant conditions), because these durations start over; the maximum duration keeps running.
+- Covers tab and dashboard card: no remaining time when the pause has no time limit; with "Whichever comes first" it is the maximum. The "Pause end" sensor has no value without a time limit. The Home Assistant logbook says how a pause will end, and names the new rule when a rule change returns the cover to Auto.
+
+### Changed
+
+- Maximum pause duration raised from 480 to 1440 minutes (24 h). The default stays 10 minutes.
+
 ## [2.4.1] - 2026-11-29
 
 ### Added
