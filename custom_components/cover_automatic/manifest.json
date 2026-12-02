@@ -5,6 +5,9 @@
     "logbook",
     "lovelace"
   ],
+  "categories": [
+    "blinds_curtains"
+  ],
   "codeowners": [
     "@slemeur91",
     "@crandler"
@@ -22,5 +25,5 @@
   "issue_tracker": "https://github.com/slemeur91/CoverAutomatic/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.5.0"
+  "version": "2.5.1"
 }

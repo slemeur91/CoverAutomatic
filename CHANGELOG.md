@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.1] - 2026-12-02
+
+Includes the changes of upstream 1.63.13 and 1.63.14.
+
+### Changed
+
+- The panel no longer paints its own background, so themes that set a panel background (Home Assistant 2026.11 and newer) show through. The cards, menus, sticky headers and the cover sheet keep their own background.
+- The integration declares its category (blinds and curtains), so it is sorted correctly in the Home Assistant Marketplace.
+- Removed the dark-theme brand images, identical to the regular ones: Home Assistant falls back to the regular images automatically.
+- HACS: removed the unused `render_readme` key from `hacs.json`.
+- Tested against Home Assistant 2026.11.3 (CI now tests 2026.3.0 and 2026.11.3).
+
 ## [2.5.0] - 2026-12-01
 
 ### Added

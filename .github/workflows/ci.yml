@@ -50,7 +50,7 @@ jobs:
       matrix:
         python-version: ["3.14"]
         # Minimum version declared in hacs.json + current pin
-        homeassistant-version: ["2026.3.0", "2026.9.1"]
+        homeassistant-version: ["2026.3.0", "2026.11.3"]
 
     steps:
       - uses: actions/checkout@v7
