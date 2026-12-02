@@ -731,29 +731,92 @@ export class PanelCore extends HTMLElement {
     </div>`;
   }
 
-  _renderEntitySelect(field, currentValue, domain, deviceClass) {
-    if (!this._hass || !this._hass.states) return `<input type="text" value="${this._esc(currentValue || "")}" data-settings-field="${field}">`;
-    const entities = Object.values(this._hass.states)
-      .filter(s => {
-        if (!s.entity_id.startsWith(domain + ".")) return false;
-        if (deviceClass && s.attributes.device_class !== deviceClass) return false;
-        return true;
-      })
-      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
-    let html = `<select data-settings-field="${field}">`;
-    html += `<option value="">-- ${this._t("none")} --</option>`;
-    for (const e of entities) {
-      const name = e.attributes.friendly_name || e.entity_id;
-      const sel = e.entity_id === currentValue ? " selected" : "";
-      html += `<option value="${this._esc(e.entity_id)}"${sel}>${this._esc(name)} (${this._esc(e.entity_id)})</option>`;
+  // Entity field of the settings (see _renderEntityInput)
+  _renderEntitySelect(field, currentValue, domain, deviceClass, unit) {
+    return this._renderEntityInput(`data-settings-field="${field}"`, "ca-ent-set-" + field,
+      currentValue, domain, deviceClass, unit);
+  }
+
+  // Entity field: a text input with suggestions, so an entity can be picked,
+  // searched by name or id, typed or pasted. The suggestions follow the
+  // domains and device class; any entity of these domains is accepted.
+  // Below it: the entity name, its current value, or why it is refused.
+  _renderEntityInput(attrs, listId, currentValue, domains, deviceClass, unit) {
+    const doms = Array.isArray(domains) ? domains : [domains];
+    const cur = currentValue || "";
+    const states = (this._hass && this._hass.states) || null;
+    let html = `<div class="entity-field" data-entity-unit="${this._esc(unit || "")}">`;
+    html += `<input type="text" value="${this._esc(cur)}" ${attrs} data-entity-input="${this._esc(doms.join(","))}"`
+      + `${states ? ` list="${listId}"` : ""} placeholder="${this._esc(this._t("param_entity_search"))}" autocomplete="off" spellcheck="false">`;
+    if (states) {
+      const entities = Object.values(states)
+        .filter(s => doms.includes(s.entity_id.split(".")[0]) && (!deviceClass || s.attributes.device_class === deviceClass))
+        .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
+      html += `<datalist id="${listId}">`;
+      for (const e of entities) {
+        html += `<option value="${this._esc(e.entity_id)}">${this._esc(e.attributes.friendly_name || e.entity_id)}</option>`;
+      }
+      html += "</datalist>";
     }
-    // A configured entity outside the filter (other device class, not loaded
-    // yet) stays selected instead of being cleared by the next save.
-    if (currentValue && !entities.some(e => e.entity_id === currentValue)) {
-      html += `<option value="${this._esc(currentValue)}" selected>${this._esc(currentValue)}</option>`;
-    }
-    html += "</select>";
+    html += `<div class="entity-info" data-entity-info>${this._entityInfoHtml(cur, unit)}</div></div>`;
     return html;
+  }
+
+  // Name and current value of the entity of an entity field.
+  _entityInfoHtml(entityId, unit) {
+    const st = entityId && this._hass && this._hass.states ? this._hass.states[entityId] : null;
+    if (!st) return "";
+    const name = st.attributes.friendly_name;
+    return (name && name !== entityId ? `<div class="entity-name">${this._esc(name)}</div>` : "")
+      + this._renderSensorValue(entityId, unit || undefined);
+  }
+
+  // Value typed or pasted in an entity field: the entity id to store (null =
+  // none), or the reason it is refused. An exact entity name is accepted
+  // too. `stored`: the saved value, always accepted (it may not be loaded).
+  _checkEntityValue(raw, domains, stored) {
+    const doms = String(domains || "").split(",").filter(Boolean);
+    let v = String(raw ?? "").trim();
+    if (v === "") return { ok: true, value: null };
+    if (stored && v === stored) return { ok: true, value: v };
+    const states = (this._hass && this._hass.states) || null;
+    if (states && !states[v]) {
+      if (states[v.toLowerCase()]) {
+        v = v.toLowerCase();
+      } else {
+        const low = v.toLowerCase();
+        const byName = Object.values(states).filter(s => doms.includes(s.entity_id.split(".")[0])
+          && String(s.attributes.friendly_name || "").trim().toLowerCase() === low);
+        if (byName.length === 1) v = byName[0].entity_id;
+        else if (byName.length > 1) {
+          return { ok: false, error: this._t("entity_ambiguous").replace("{name}", v).replace("{n}", byName.length) };
+        }
+      }
+    }
+    if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(v) || (states && !states[v])) {
+      return { ok: false, error: this._t("entity_not_found").replace("{id}", v) };
+    }
+    if (doms.length && !doms.includes(v.split(".")[0])) {
+      return { ok: false, error: this._t("entity_wrong_domain").replace("{id}", v).replace("{domains}", doms.join(", ")) };
+    }
+    return { ok: true, value: v };
+  }
+
+  // Checks an entity field after a change: shows the resolved entity id and
+  // its name and value, or marks the field and says why it is refused.
+  _resolveEntityInput(el, stored, refusedNote = "") {
+    const r = this._checkEntityValue(el.value, el.dataset.entityInput, stored);
+    if (r.ok) el.value = r.value || "";
+    el.classList.toggle("input-invalid", !r.ok);
+    el.setAttribute("aria-invalid", r.ok ? "false" : "true");
+    const box = el.closest(".entity-field");
+    const info = box && box.querySelector("[data-entity-info]");
+    if (info) {
+      info.innerHTML = r.ok
+        ? this._entityInfoHtml(r.value, box.dataset.entityUnit)
+        : `<div class="entity-error" role="alert">${this._esc(r.error + refusedNote)}</div>`;
+    }
+    return r;
   }
 
   // Display label for a multiselect option; the stored value stays raw.

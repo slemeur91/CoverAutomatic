@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.5.2] - 2026-12-02
+
+### Added
+
+- Covers tab: an automation switch in front of the status of each cover (issues #6 and #7), the same setting as "Automation enabled" in the cover sheet. It is saved at once without opening the sheet, works with the keyboard, follows changes made elsewhere (sheet, switch entity, service) and turns back if the save fails. A locked, venting or paused cover keeps its switch on: it stays automated.
+- Entity fields can be typed or pasted (issue #7): the window, vent, temperature and occupancy sensors of the cover sheet, and the six entity fields of Settings, are now a search field with suggestions instead of a long list. An entity id (spaces and capitals are ignored) or the exact name of an entity is accepted (a name shared by several entities asks for the id); the entity name and its current value are shown below. An unknown entity or one of another domain is refused with the reason: the cover sheet keeps the saved value, Settings are not saved until it is corrected. Emptying the field removes the sensor.
+
 ## [2.5.1] - 2026-12-02
 
 Includes the changes of upstream 1.63.13 and 1.63.14.

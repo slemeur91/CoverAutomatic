@@ -114,6 +114,10 @@ V2 gathers all changes made since the original version 1.61.1.
   and priorities (keyboard and touch).
 
 ### Covers
+- **Automation switch in the list**: each cover of the Covers tab has its switch in front of its status, to set it
+  to Manual or back to Auto without opening its sheet.
+- **Entities to paste or search**: the sensors of the cover sheet and of Settings are chosen in a search field;
+  you can type a name or paste an entity id.
 - **Manual commands**: Open / Stop / Close buttons on every cover, in the panel's Covers tab and on the card. They
   command the cover directly; like any manual command, they pause the cover.
 - **Keep the position when the window opens**: a new choice in addition to the lock position. When the window
@@ -588,13 +592,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.5.1
+2.5.2
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.5.1 (2026-12-02), based on the original version
+Latest version: v2.5.2 (2026-12-02), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

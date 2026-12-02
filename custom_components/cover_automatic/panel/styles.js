@@ -710,6 +710,10 @@ export const PANEL_STYLES = `
     color: var(--ca-secondary-text);
     line-height: 1.5;
   }
+  /* Entity field: name, current value or refusal under the input */
+  .entity-info:empty { display: none; }
+  .entity-name { font-size: 12px; color: var(--ca-secondary-text); margin-top: 3px; }
+  .entity-error { font-size: 12px; color: var(--ca-danger); margin-top: 3px; }
   /* Sensor live value */
   .sensor-current-value {
     font-size: 12px;
@@ -1108,6 +1112,12 @@ export const PANEL_STYLES = `
   .toggle input:checked + .toggle-slider::before {
     transform: translateX(20px);
   }
+  .toggle input:focus-visible + .toggle-slider { outline: 2px solid var(--ca-primary); outline-offset: 2px; }
+  /* Automation switch in the cover list (status column) */
+  .toggle.row-auto { display: inline-block; width: 32px; height: 18px; vertical-align: middle; margin-right: 8px; }
+  .toggle.row-auto .toggle-slider::before { width: 14px; height: 14px; left: 2px; bottom: 2px; }
+  .toggle.row-auto input:checked + .toggle-slider::before { transform: translateX(14px); }
+  .toggle.row-auto input:disabled + .toggle-slider { opacity: .6; cursor: progress; }
 
   /* Master switch in header */
   .master-switch {

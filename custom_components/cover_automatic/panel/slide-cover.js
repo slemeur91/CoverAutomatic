@@ -333,7 +333,6 @@ export const SlideCoverMixin = (Base) => class extends Base {
           head: `<div class="form-group">
             <label>${this._t("cover_lock_sensor")}</label>
             ${this._renderCoverEntitySelect("lock_sensor", cover.lock_sensor, cover.entity_id, "binary_sensor", null)}
-            ${this._renderSensorValue(cover.lock_sensor)}
             ${this._hint("cover_lock_sensor_hint")}
           </div>`,
           offNote: this._t("cover_lock_off_note"),
@@ -359,7 +358,6 @@ export const SlideCoverMixin = (Base) => class extends Base {
           head: `<div class="form-group">
             <label>${this._t("cover_vent_sensor")}</label>
             ${this._renderCoverEntitySelect("vent_sensor", cover.vent_sensor, cover.entity_id, "binary_sensor", null)}
-            ${this._renderSensorValue(cover.vent_sensor)}
             ${this._hint("cover_vent_sensor_hint")}
           </div>`,
           offNote: this._t("cover_vent_off_note"),
@@ -416,7 +414,6 @@ export const SlideCoverMixin = (Base) => class extends Base {
           body: `<div class="form-group">
             <label>${this._L("cover_indoor_temp")}</label>
             ${this._renderCoverEntitySelect("indoor_temp_sensor", cover.indoor_temp_sensor, cover.entity_id, "sensor", "temperature")}
-            ${this._renderSensorValue(cover.indoor_temp_sensor)}
             ${this._hint("cover_indoor_temp_hint")}
           </div>
           ${profile("a")}${profile("b")}
@@ -429,7 +426,6 @@ export const SlideCoverMixin = (Base) => class extends Base {
             <label>${this._t("cover_occupancy_sensor")}</label>
             ${this._renderCoverEntitySelect("occupancy_sensor", cover.occupancy_sensor, cover.entity_id,
               ["binary_sensor", "input_boolean", "input_select", "person", "device_tracker"], null)}
-            ${this._renderSensorValue(cover.occupancy_sensor)}
             ${this._hint("cover_occupancy_sensor_hint")}
           </div>`,
           offNote: this._t("cover_occupancy_off_note"),

@@ -39,8 +39,8 @@ export const CoversMixin = (Base) => class extends Base {
   }
 
   // Save at once (number/text fields commit on change: blur or Enter)
-  _saveCoverField(entityId, field, value) {
-    this._debouncedCoverSave(entityId, field, value);
+  _saveCoverField(entityId, field, value, hooks = null) {
+    this._debouncedCoverSave(entityId, field, value, hooks);
     const key = `${entityId}.${field}`;
     const pending = this._saveTimers[key];
     if (!pending) return;
@@ -126,21 +126,45 @@ export const CoversMixin = (Base) => class extends Base {
   // re-arm button of a cover held by a safety rule with manual re-arm.
   _statusCellHtml(c, live) {
     const id = this._esc(c.entity_id);
+    const sw = this._rowAutoSwitch(c);
     if (live && live.safety_latched) {
       const blocked = !!live.rearm_blocked;
-      return '<span class="status-badge status-safety">' + this._lucideIcon("shield", 11) + this._esc(this._t("status_safety")) + '</span>'
+      return sw + '<span class="status-badge status-safety">' + this._lucideIcon("shield", 11) + this._esc(this._t("status_safety")) + '</span>'
         + '<button class="btn btn-sm btn-rearm" data-action="cover-rearm" data-id="' + id + '"'
         + (blocked ? ' disabled title="' + this._esc(this._t("cover_rearm_blocked")) + '"' : ' title="' + this._esc(this._t("cover_rearm_title")) + '"')
         + '>' + this._esc(this._t("cover_rearm")) + '</button>';
     }
     const st = c.status || "auto";
-    let html = '<span class="status-badge status-' + this._esc(st) + '">' + this._esc(this._t("status_" + st) || st) + '</span>';
+    let html = sw + '<span class="status-badge status-' + this._esc(st) + '">' + this._esc(this._t("status_" + st) || st) + '</span>';
     if (st === "paused") {
       const left = live && live.pause_until ? this._formatPauseRemaining(live.pause_until) : "";
       if (left) html += '<span class="pause-remaining">' + left + '</span>';
       html += '<button class="btn-icon resume-x" data-action="cover-resume" data-id="' + id + '" title="' + this._esc(this._t("cover_resume")) + '">&#10005;</button>';
     }
     return html;
+  }
+
+  // Automation switch of a cover in the list (same setting as "Automation
+  // enabled" in its sheet). Clicking it does not open the sheet.
+  _rowAutoSwitch(c) {
+    const label = this._esc(this._t("cover_row_auto").replace("{name}", c.name || c.entity_id));
+    return '<label class="toggle row-auto" data-action="cover-row-auto" title="' + label + '">'
+      + '<input type="checkbox" data-action="cover-row-auto" data-id="' + this._esc(c.entity_id) + '"'
+      + (c.auto_enabled !== false ? " checked" : "") + ' aria-label="' + label + '">'
+      + '<span class="toggle-slider"></span></label>';
+  }
+
+  // Saved at once; the switch is locked while saving and turned back on error.
+  _onCoverRowAuto(el) {
+    const on = el.checked;
+    el.disabled = true;
+    this._saveCoverField(el.dataset.id, "auto_enabled", on, {
+      onSettled: (ok) => {
+        if (!el.isConnected) return;
+        if (!ok) el.checked = !on;
+        el.disabled = false;
+      },
+    });
   }
 
   // "Re-arm all (n)" next to "Add covers", hidden while no cover is held
@@ -323,30 +347,10 @@ export const CoversMixin = (Base) => class extends Base {
     return html;
   }
 
+  // Entity field of the cover sheet (see _renderEntityInput)
   _renderCoverEntitySelect(field, currentValue, coverId, domain, deviceClass) {
-    if (!this._hass || !this._hass.states) return `<input type="text" value="${this._esc(currentValue || "")}" data-action="cover-input" data-id="${this._esc(coverId)}" data-field="${field}">`;
-    const entities = Object.values(this._hass.states)
-      .filter(s => {
-        const domains = Array.isArray(domain) ? domain : [domain];
-        if (!domains.some(d => s.entity_id.startsWith(d + "."))) return false;
-        if (deviceClass && s.attributes.device_class !== deviceClass) return false;
-        return true;
-      })
-      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
-    let html = `<select data-action="cover-input" data-id="${this._esc(coverId)}" data-field="${field}">`;
-    html += `<option value="">-- ${this._t("none")} --</option>`;
-    for (const e of entities) {
-      const name = e.attributes.friendly_name || e.entity_id;
-      const sel = e.entity_id === currentValue ? " selected" : "";
-      html += `<option value="${this._esc(e.entity_id)}"${sel}>${this._esc(name)} (${this._esc(e.entity_id)})</option>`;
-    }
-    // A configured entity outside the filter (other device class, not loaded
-    // yet, removed) stays shown and selected instead of reading as "none".
-    if (currentValue && !entities.some(e => e.entity_id === currentValue)) {
-      html += `<option value="${this._esc(currentValue)}" selected>${this._esc(currentValue)}</option>`;
-    }
-    html += "</select>";
-    return html;
+    return this._renderEntityInput(`data-action="cover-input" data-id="${this._esc(coverId)}" data-field="${field}"`,
+      "ca-ent-cover-" + field, currentValue, domain, deviceClass);
   }
 
   _updateLiveCells() {
@@ -375,7 +379,12 @@ export const CoversMixin = (Base) => class extends Base {
       const sCell = root.querySelector('[data-live-status="' + CSS.escape(eid) + '"]');
       if (sCell && c) {
         const html = this._statusCellHtml(c, live);
-        if (sCell.innerHTML !== html) sCell.innerHTML = html;
+        // Compared as the browser serialises it (attributes, not the state
+        // the user just toggled): an unchanged cell is not rewritten, so the
+        // focus of its switch stays.
+        const tpl = document.createElement("template");
+        tpl.innerHTML = html;
+        if (sCell.innerHTML !== tpl.innerHTML) sCell.innerHTML = html;
       }
       // Cover name
       const nCell = root.querySelector('[data-live-name="' + CSS.escape(eid) + '"]');

@@ -92,8 +92,7 @@ export const SettingsMixin = (Base) => class extends Base {
           title: this._t("settings_comfort_range_title"),
           head: `<div class="form-group">
             <label>${this._L("settings_indoor_temp")}</label>
-            ${this._renderEntitySelect("indoor_temp_sensor", s.indoor_temp_sensor, "sensor", "temperature")}
-            ${this._renderSensorValue(s.indoor_temp_sensor, "\u00B0")}
+            ${this._renderEntitySelect("indoor_temp_sensor", s.indoor_temp_sensor, "sensor", "temperature", "\u00B0")}
             ${hint(this._t("settings_indoor_temp_hint"))}
           </div>`,
           body: `${hintIntro(this._t("settings_comfort_hint"))}
@@ -142,8 +141,7 @@ export const SettingsMixin = (Base) => class extends Base {
           dep: '[data-settings-field="outdoor_temp_sensor"]', mode: "value",
           head: `<div class="form-group">
             <label>${this._t("settings_outdoor_temp")}</label>
-            ${this._renderEntitySelect("outdoor_temp_sensor", s.outdoor_temp_sensor, "sensor", "temperature")}
-            ${this._renderSensorValue(s.outdoor_temp_sensor, "\u00B0")}
+            ${this._renderEntitySelect("outdoor_temp_sensor", s.outdoor_temp_sensor, "sensor", "temperature", "\u00B0")}
             ${hint(this._t("settings_outdoor_temp_hint"))}
           </div>`,
           offNote: this._t("settings_outdoor_off_note"),
@@ -160,13 +158,11 @@ export const SettingsMixin = (Base) => class extends Base {
             <div class="form-group">
               <label>${this._t("settings_weather")}</label>
               ${this._renderEntitySelect("weather_entity", s.weather_entity, "weather", null)}
-              ${this._renderSensorValue(s.weather_entity)}
               ${hint(this._t("settings_weather_hint"))}
             </div>
             <div class="form-group">
               <label>${this._t("settings_workday_sensor")}</label>
               ${this._renderEntitySelect("workday_sensor", s.workday_sensor, "binary_sensor", null)}
-              ${this._renderSensorValue(s.workday_sensor)}
               ${hint(this._t("settings_workday_hint"))}
             </div>
           </div>`,
@@ -188,7 +184,6 @@ export const SettingsMixin = (Base) => class extends Base {
           head: `<div class="form-group">
           <label>${this._t("settings_wind_sensor")}</label>
           ${this._renderEntitySelect("wind_sensor", s.wind_sensor, "sensor", "wind_speed")}
-          ${this._renderSensorValue(s.wind_sensor)}
         </div>`,
           offNote: this._t("settings_wind_off_note"),
           body: `<div class="form-row">
@@ -233,7 +228,6 @@ export const SettingsMixin = (Base) => class extends Base {
           <div class="form-group">
             <label>${this._t("settings_solar_sensor")}</label>
             ${this._renderEntitySelect("solar_sensor", s.solar_sensor, "sensor")}
-            ${this._renderSensorValue(s.solar_sensor)}
           </div>`,
           offNote: this._t("settings_solar_off_note"),
           body: `<div class="form-row">
@@ -459,6 +453,8 @@ export const SettingsMixin = (Base) => class extends Base {
       // The stored value the input was rendered with (first capture only)
       const initial = draft[field] ? draft[field].initial : this._settingsInputDefault(input);
       draft[field] = { kind, value, initial };
+      // Entity field: its accepted domains, checked on save
+      if (input.dataset.entityInput !== undefined) draft[field].domains = input.dataset.entityInput;
     });
     this._settingsDraft = draft;
   }
@@ -562,6 +558,17 @@ export const SettingsMixin = (Base) => class extends Base {
         const n = raw === "" ? NaN : parseFloat(raw);
         if (Number.isFinite(n)) data[field] = n;
         else if (raw === "" && NULLABLE.has(field)) data[field] = null;
+      } else if (d.domains !== undefined) {
+        // Entity field: an unknown entity or another domain blocks the save
+        const r = this._checkEntityValue(d.value, d.domains, (this._config.settings || {})[field] || null);
+        if (!r.ok) {
+          const input = this.shadowRoot.querySelector(`[data-settings-field="${field}"]`);
+          if (input) this._resolveEntityInput(input, (this._config.settings || {})[field] || null);
+          const label = input?.closest(".form-group")?.querySelector("label")?.textContent?.trim() || field;
+          alert(label + this._colon() + r.error);
+          return false;
+        }
+        data[field] = r.value;
       } else {
         data[field] = String(d.value ?? "").trim() || null;
       }

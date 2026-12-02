@@ -115,6 +115,10 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   et les priorités (clavier et tactile).
 
 ### Volets
+- **Interrupteur d'automatisation dans la liste** : chaque volet de l'onglet Volets a son interrupteur devant le statut,
+  pour le passer en Manuel ou le remettre en Auto sans ouvrir sa fiche.
+- **Entités à coller ou rechercher** : les capteurs de la fiche du volet et des Paramètres se choisissent dans un champ
+  de recherche ; on peut y taper un nom ou coller un identifiant d'entité.
 - **Commandes manuelles** : boutons Ouvrir / Arrêter / Fermer sur chaque volet, dans l'onglet Volets du panneau et sur la
   carte. Ils commandent le volet directement ; comme toute commande manuelle, ils mettent le volet en pause.
 - **Garder la position quand la fenêtre s'ouvre** : nouveau choix en plus de la position de verrouillage. À l'ouverture de la
@@ -591,13 +595,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.5.1
+2.5.2
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.5.1 (2026-12-02), basée sur la version d'origine
+Dernière version : v2.5.2 (2026-12-02), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

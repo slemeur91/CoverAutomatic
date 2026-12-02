@@ -33,6 +33,14 @@
   "events": [],
   "state": []
  },
+ "cover-add|cover-row-auto|click": {
+  "calls": [
+   "_onCoverRowAuto"
+  ],
+  "dom": true,
+  "events": [],
+  "state": []
+ },
  "cover-add|cover-sort|click": {
   "calls": [
    "_render"
@@ -130,13 +138,12 @@
  },
  "cover-sheet-renamed|cover-input|change": {
   "calls": [
-   "_debouncedCoverSave"
+   "_resolveEntityInput",
+   "_t"
   ],
-  "dom": false,
+  "dom": true,
   "events": [],
-  "state": [
-   "_saveTimers"
-  ]
+  "state": []
  },
  "cover-sheet-renamed|cover-input|input": {
   "calls": [],
@@ -212,6 +219,14 @@
    "_onCoverResume"
   ],
   "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet-renamed|cover-row-auto|click": {
+  "calls": [
+   "_onCoverRowAuto"
+  ],
+  "dom": true,
   "events": [],
   "state": []
  },
@@ -420,13 +435,12 @@
  },
  "cover-sheet|cover-input|change": {
   "calls": [
-   "_debouncedCoverSave"
+   "_resolveEntityInput",
+   "_t"
   ],
-  "dom": false,
+  "dom": true,
   "events": [],
-  "state": [
-   "_saveTimers"
-  ]
+  "state": []
  },
  "cover-sheet|cover-input|input": {
   "calls": [],
@@ -495,6 +509,14 @@
    "_onCoverResume"
   ],
   "dom": false,
+  "events": [],
+  "state": []
+ },
+ "cover-sheet|cover-row-auto|click": {
+  "calls": [
+   "_onCoverRowAuto"
+  ],
+  "dom": true,
   "events": [],
   "state": []
  },
@@ -694,6 +716,14 @@
   "events": [],
   "state": []
  },
+ "covers-latched|cover-row-auto|click": {
+  "calls": [
+   "_onCoverRowAuto"
+  ],
+  "dom": true,
+  "events": [],
+  "state": []
+ },
  "covers-latched|cover-sort|click": {
   "calls": [
    "_render"
@@ -776,6 +806,14 @@
    "_onCoverResume"
   ],
   "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers|cover-row-auto|click": {
+  "calls": [
+   "_onCoverRowAuto"
+  ],
+  "dom": true,
   "events": [],
   "state": []
  },

@@ -580,3 +580,123 @@ def test_pause_end_cover(mount) -> None:
     m.page.wait_for_timeout(800)
     assert m.ws("cover_automatic/cover/update")[-1]["pause_end_mode"] == "rule"
     assert m.errors() == []
+
+
+def test_cover_row_auto_switch(mount) -> None:
+    """Covers list: automation switch in the status column (issues #6 and #7)."""
+    m = mount("fr")
+    m.tab("covers")
+    sel = f'input[data-action="cover-row-auto"][data-id="{SALON}"]'
+    sw = m.root(sel)
+    assert sw.is_checked()
+    assert sw.get_attribute("aria-label") == "Automatisation de Volet du Salon"
+    # Clicking the switch saves at once and does not open the sheet
+    m.root(f'[data-live-status="{SALON}"] label.row-auto').click()
+    m.page.wait_for_timeout(150)
+    saved = [c for c in m.ws("cover_automatic/cover/update") if "auto_enabled" in c]
+    assert saved == [{"type": "cover_automatic/cover/update", "entity_id": SALON, "auto_enabled": False}]
+    assert m.root(".slide-panel.open").count() == 0
+    # Keyboard: Space toggles it, Enter on the switch does not open the sheet
+    # (the mocked server answers with the original config: checked again)
+    before = m.root(sel).is_checked()
+    m.root(sel).focus()
+    m.page.keyboard.press("Space")
+    m.page.wait_for_timeout(150)
+    m.page.keyboard.press("Enter")
+    m.page.wait_for_timeout(150)
+    assert [c["auto_enabled"] for c in m.ws("cover_automatic/cover/update") if "auto_enabled" in c] == [False, not before]
+    assert m.root(".slide-panel.open").count() == 0
+    # Changed elsewhere (sheet, switch entity): the live refresh shows it,
+    # and an unchanged cell is not rewritten (the focus stays)
+    m.js(f"window.__el._config.covers['{SALON}'].auto_enabled = false; window.__el._updateLiveCells()")
+    assert not m.root(sel).is_checked()
+    # Right after a full render too
+    m.js("window.__el._render()")
+    m.root(sel).focus()
+    m.js("window.__el._updateLiveCells(); window.__el._updateLiveCells()")
+    assert m.js("window.__el.shadowRoot.activeElement?.dataset?.action") == "cover-row-auto"
+    # A failed save turns the switch back
+    m.js("""(() => { const h = window.__hass, orig = h.callWS.bind(h);
+        h.callWS = async (msg) => { if (msg.type === 'cover_automatic/cover/update') throw new Error('boom'); return orig(msg); };
+        window.__el._showError = () => {}; })()""")
+    m.root(f'[data-live-status="{SALON}"] label.row-auto').click()
+    m.page.wait_for_timeout(200)
+    assert not m.root(sel).is_checked() and not m.root(sel).is_disabled()
+    # The logged errors are the ones caused on purpose
+    assert all("boom" in e for e in m.errors())
+    m.console_errors.clear()
+    m.js("window.__errors.length = 0")
+
+
+def test_cover_entity_field_paste(mount) -> None:
+    """Cover sheet: an entity can be pasted or typed; unknown ones are refused."""
+    m = mount("fr")
+    m.tab("covers")
+    m.click(f'[data-action="select-cover"][data-id="{SALON}"]')
+    m.page.wait_for_timeout(300)
+    field = m.root(f'.slide-panel.open input[data-field="lock_sensor"][data-id="{SALON}"]')
+    if not field.is_visible():
+        m.click('.slide-panel.open .section-header[data-section="window"]')
+    info = m.root(".slide-panel.open .entity-field:has(input[data-field='lock_sensor']) [data-entity-info]")
+    assert field.input_value() == "binary_sensor.do_salon"
+    assert "Somfy Protexial DO - Salon" in info.inner_text()
+    # Suggestions: the binary sensors only
+    options = m.js("[...window.__el.shadowRoot.querySelectorAll('#ca-ent-cover-lock_sensor option')].map(o => o.value)")
+    assert options and all(o.startswith("binary_sensor.") for o in options)
+
+    def commit(text: str) -> list:
+        field.fill(text)
+        field.dispatch_event("change")
+        m.page.wait_for_timeout(150)
+        return [c["lock_sensor"] for c in m.ws("cover_automatic/cover/update") if "lock_sensor" in c]
+
+    # Pasted with spaces and capitals, then a name typed exactly
+    assert commit("  Binary_Sensor.DO_Bureau ") == ["binary_sensor.do_bureau"]
+    assert field.input_value() == "binary_sensor.do_bureau"
+    assert commit("Somfy Protexial DO - Sejour")[-1] == "binary_sensor.do_sejour"
+    # Unknown entity or another domain: refused, nothing sent, the reason shown
+    count = len(m.ws("cover_automatic/cover/update"))
+    commit("binary_sensor.nope")
+    assert "input-invalid" in field.get_attribute("class")
+    assert "Entité introuvable : binary_sensor.nope. La valeur enregistrée est conservée." in info.inner_text()
+    commit("sensor.netatmo_salon_temperature")
+    assert "n'est pas accepté ici (attendu : binary_sensor)" in info.inner_text()
+    # A name shared by several entities: the id must be pasted
+    m.js("Object.assign(window.__hass.states['binary_sensor.do_bureau'].attributes, {friendly_name: 'Somfy Protexial DO - Salon'})")
+    commit("somfy protexial do - salon")
+    assert "2 entités s'appellent « somfy protexial do - salon »" in info.inner_text()
+    assert len(m.ws("cover_automatic/cover/update")) == count
+    # Emptied: no sensor
+    assert commit("")[-1] is None
+    assert "input-invalid" not in (field.get_attribute("class") or "")
+    assert m.errors() == []
+
+
+def test_settings_entity_field_paste(mount) -> None:
+    """Settings: entity fields accept a pasted id or name; an unknown one blocks the save."""
+    m = mount("fr")
+    m.js("window.__el._activeTab = 'settings'; window.__el._settingsSection = 'sensors'; window.__el._render()")
+    outdoor = m.root('[data-settings-field="outdoor_temp_sensor"]')
+    if outdoor.count() == 0:
+        m.click('[data-section="sensors"]')
+    weather = m.root('[data-settings-field="weather_entity"]')
+    assert weather.input_value() == "weather.cheptainville"
+    alerts: list[str] = []
+    m.page.on("dialog", lambda d: (alerts.append(d.message), d.accept()))
+    weather.fill("sensor.netatmo_salon_temperature")
+    weather.dispatch_event("change")
+    assert "input-invalid" in weather.get_attribute("class")
+    m.js("window.__el._onSettingsSave()")
+    m.page.wait_for_timeout(300)
+    assert alerts and "n'est pas accepté ici (attendu : weather)" in alerts[-1]
+    assert m.ws("cover_automatic/settings/update") == []
+    weather.fill("weather.cheptainville")
+    weather.dispatch_event("change")
+    outdoor.fill("netatmo bureau température")
+    outdoor.dispatch_event("change")
+    assert outdoor.input_value() == "sensor.netatmo_bureau_temperature"
+    m.js("window.__el._onSettingsSave()")
+    m.page.wait_for_timeout(300)
+    saved = m.ws("cover_automatic/settings/update")[-1]
+    assert saved["outdoor_temp_sensor"] == "sensor.netatmo_bureau_temperature" and "weather_entity" not in saved
+    assert m.errors() == []

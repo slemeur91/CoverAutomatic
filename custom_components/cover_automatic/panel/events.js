@@ -128,6 +128,9 @@ export const EventsMixin = (Base) => class extends Base {
         break;
       }
       case "cover-add-start": this._addingCover = true; this._render(); break;
+      // Automation switch in the cover list: the change event saves it,
+      // the click must not open the sheet
+      case "cover-row-auto": break;
       case "cover-sort": {
         const key = actionEl.dataset.sort;
         if (this._coverSort.key === key) {
@@ -379,9 +382,19 @@ export const EventsMixin = (Base) => class extends Base {
 
     if (el.matches('[data-settings-field="pause_end_mode"]')) this._syncPauseDuration();
 
+    // Settings entity field: resolved and checked now, saved with the settings
+    if (el.matches("[data-settings-field][data-entity-input]")) {
+      this._resolveEntityInput(el, ((this._config && this._config.settings) || {})[el.dataset.settingsField] || null);
+    }
+
     // Master toggle
     if (el.matches('[data-action="master-toggle"]')) {
       this._onMasterToggle(el.checked, el);
+      return;
+    }
+    // Automation switch of a cover in the list
+    if (el.matches('input[data-action="cover-row-auto"]')) {
+      this._onCoverRowAuto(el);
       return;
     }
     // Cover select (dropdown) changes
@@ -462,6 +475,15 @@ export const EventsMixin = (Base) => class extends Base {
       let value = el.value;
       if (value === "") value = null;
       this._debouncedCoverSave(el.dataset.id, el.dataset.field, value);
+      return;
+    }
+
+    // Cover entity field committed: an unknown entity or another domain is
+    // refused and the saved value is kept
+    if (el.matches('[data-action="cover-input"][data-entity-input]')) {
+      const stored = ((this._config.covers || {})[el.dataset.id] || {})[el.dataset.field] || null;
+      const r = this._resolveEntityInput(el, stored, " " + this._t("entity_kept"));
+      if (r.ok && r.value !== stored) this._saveCoverField(el.dataset.id, el.dataset.field, r.value);
       return;
     }
 
