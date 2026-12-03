@@ -223,5 +223,11 @@
     "invalid_comfort_range": {
       "message": "The cold setpoint must be lower than the hot setpoint."
     }
+  },
+  "issues": {
+    "unknown_state": {
+      "title": "Rule “{rule}” tests a state its entity cannot take",
+      "description": "The rule **{rule}** tests a state that is not among the possible states of the entity: {states}.\n\nThis condition can never be met, so the rule may never apply. The entity may have renamed or translated its states (e.g. Météo-France alerts became green/yellow/orange/red in Home Assistant 2026.12). Correct the condition in the CoverAutomatic panel (Rules tab).\n\nThis warning can be turned off in the CoverAutomatic settings (“Flag states absent from the possible values”)."
+    }
   }
 }

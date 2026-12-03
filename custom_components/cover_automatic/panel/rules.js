@@ -171,9 +171,14 @@ export const RulesMixin = (Base) => class extends Base {
       if (r.conditions && r.conditions.length > 0) {
         html += '<div class="chip-group mt-6">';
         const chip = (c, ci) => {
-          const invalid = c.type === "ha_condition" && this._config.condition_status?.[r.id]?.[String(ci)]?.valid === false;
+          const st = c.type === "ha_condition" ? this._config.condition_status?.[r.id]?.[String(ci)] : null;
+          const invalid = st?.valid === false;
+          const unknown = invalid ? [] : this._haUnknownStates(st);
           const not = c.negate ? `<b class="chip-not">${this._t("rule_cond_not")}</b> ` : "";
-          return `<span class="chip${invalid ? " chip-error" : ""}">${not}${this._esc(this._condChipLabel(c))}</span>`;
+          const warn = unknown.length
+            ? ` title="${this._esc(unknown.map(u => this._haUnknownStateText(u)).join("\n"))}"`
+            : "";
+          return `<span class="chip${invalid ? " chip-error" : unknown.length ? " chip-warn" : ""}"${warn}>${unknown.length ? "⚠ " : ""}${not}${this._esc(this._condChipLabel(c))}</span>`;
         };
         if (rg.n > 1) {
           // One bracketed block per group, joined by the between-groups operator

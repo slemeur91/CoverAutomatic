@@ -89,6 +89,7 @@ GLOBAL_SETTING_KEYS = (
         "temp_color_thermometer",
         "pause_resume_on_match",
         "rotate_facades_with_house",
+        "warn_unknown_states",
 )
 # Value types of the global settings, checked on import (a hand-edited
 # file may hold "false" or "15" as text).
@@ -97,7 +98,7 @@ _BOOL_SETTINGS = frozenset({
     "sun_heating_ignore", "sun_neutral_ignore", "preemptive_shading",
     "sun_heating_ignore_b", "sun_neutral_ignore_b", "preemptive_shading_b",
     "temp_color_thermometer", "pause_resume_on_match",
-    "rotate_facades_with_house",
+    "rotate_facades_with_house", "warn_unknown_states",
 })
 _INT_SETTINGS = frozenset({
     "pause_duration", "lock_position", "vent_position", "lock_tilt_position",
@@ -187,6 +188,7 @@ SETTING_VALIDATORS: dict[str, Any] = {
     "temp_color_thermometer": bool,
     "pause_resume_on_match": bool,
     "rotate_facades_with_house": bool,
+    "warn_unknown_states": bool,
 }
 _SETTING_SCHEMAS = {key: vol.Schema(validator) for key, validator in SETTING_VALIDATORS.items()}
 
@@ -1073,6 +1075,16 @@ class CoverAutomaticStorage:
     def temp_color_thermometer(self, value: bool) -> None:
         """Set the temperature colour convention."""
         self._data["temp_color_thermometer"] = bool(value)
+
+    @property
+    def warn_unknown_states(self) -> bool:
+        """Flag condition states that the tested entity cannot take (panel, repairs)."""
+        return bool(self._setting("warn_unknown_states", True))
+
+    @warn_unknown_states.setter
+    def warn_unknown_states(self, value: bool) -> None:
+        """Set the unknown state warning."""
+        self._data["warn_unknown_states"] = bool(value)
 
     @property
     def rotate_facades_with_house(self) -> bool:

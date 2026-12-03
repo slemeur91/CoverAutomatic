@@ -700,3 +700,43 @@ def test_settings_entity_field_paste(mount) -> None:
     saved = m.ws("cover_automatic/settings/update")[-1]
     assert saved["outdoor_temp_sensor"] == "sensor.netatmo_bureau_temperature" and "weather_entity" not in saved
     assert m.errors() == []
+
+
+def test_unknown_state_warning(mount) -> None:
+    """A condition testing a state its entity cannot take shows ⚠, unless turned off."""
+    m = mount("fr")
+    m.js("""(() => {
+      const el = window.__el;
+      el._config.condition_status = {alerte_meteo: {"2": {valid: true, error: null, error_code: null,
+        unknown_states: [{entity_id: "sensor.91_weather_alert", value: "Rouge"}]}}};
+      el._activeTab = "rules"; el._render();
+    })()""")
+    chips = m.root('.rule-row[data-rule-id="alerte_meteo"] .chip.chip-warn')
+    assert chips.count() == 1
+    assert chips.inner_text().startswith("⚠")
+    assert "« Rouge » ne fait pas partie des états possibles" in chips.get_attribute("title")
+    status = m.js("window.__el._renderHaStatus('alerte_meteo', 2, null)")
+    assert "data-unknown-state" in status and "Rouge" in status
+    # Shown as is, even with replacement patterns in the value
+    tricky = m.js("window.__el._haUnknownStateText({entity_id: 'sensor.91_weather_alert', value: '$& {entity}'})")
+    assert tricky.startswith("« $& {entity} »")
+    # Turned off in the settings: no chip, no message
+    m.js("window.__el._config.settings.warn_unknown_states = false; window.__el._render()")
+    assert m.root('.rule-row[data-rule-id="alerte_meteo"] .chip.chip-warn').count() == 0
+    assert "data-unknown-state" not in m.js("window.__el._renderHaStatus('alerte_meteo', 2, null)")
+    assert m.errors() == []
+
+
+def test_unknown_state_setting_saved(mount) -> None:
+    """Settings: the unknown state warning is on by default and can be turned off."""
+    m = mount("fr")
+    m.js("window.__el._activeTab = 'settings'; window.__el._settingsSection = 'automation'; window.__el._render()")
+    box = m.root('[data-settings-field="warn_unknown_states"]')
+    if box.count() == 0:
+        m.click('[data-section="automation"]')
+    assert box.is_checked()
+    box.uncheck()
+    m.js("window.__el._onSettingsSave()")
+    m.page.wait_for_timeout(300)
+    assert m.ws("cover_automatic/settings/update")[-1]["warn_unknown_states"] is False
+    assert m.errors() == []

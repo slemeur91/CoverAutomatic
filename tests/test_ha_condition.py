@@ -269,7 +269,7 @@ class TestValidateApi:
         coordinator = MagicMock()
         coordinator.engine = engine
         response = _build_config_response(storage, None, coordinator)
-        assert response["condition_status"] == {"r": {"1": {"valid": True, "error": None, "error_code": None}}}
+        assert response["condition_status"] == {"r": {"1": {"valid": True, "error": None, "error_code": None, "unknown_states": []}}}
 
 
 class TestCoordinatorTracking:

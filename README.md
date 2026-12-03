@@ -435,6 +435,17 @@ Chaque condition a un bouton **Formulaire / YAML**, est vérifiée par Home Assi
 entités qu'elle surveille (les règles réagissent immédiatement à leurs changements). Une condition invalide ou
 incomplète est conservée mais n'est jamais remplie, et elle est signalée en rouge.
 
+Une condition d'état qui teste une valeur que l'entité ne peut pas prendre (option d'un `input_select` renommée, états
+traduits par une intégration…) est signalée par un ⚠ sur la règle et sous la condition, et par un avertissement dans
+les **Réparations** de Home Assistant tant que la règle est active. Seules les entités qui publient leurs états
+possibles (capteurs à liste de valeurs, `input_select`, `select`) sont vérifiées ; rien n'est bloqué ni modifié.
+Cet avertissement se désactive dans **Paramètres > Automatisation > Signaler les états absents des valeurs possibles**.
+
+> **Météo-France (Home Assistant 2026.12) :** l'état du capteur d'alerte est passé de `Vert` / `Jaune` / `Orange` /
+> `Rouge` à `green` / `yellow` / `orange` / `red`. Les conditions qui testaient l'ancien état sont converties
+> automatiquement une fois (inscrit dans le Journal) ; les attributs par risque (« Vent violent »…), restés en
+> français, ne sont pas modifiés.
+
 ### Entités créées
 
 Pour chaque volet géré, un appareil « CoverAutomatic *nom du volet* » regroupe :
@@ -595,13 +606,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.5.2
+2.6.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.5.2 (2026-12-02), basée sur la version d'origine
+Dernière version : v2.6.0 (2026-12-03), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

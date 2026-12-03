@@ -396,6 +396,13 @@ export const SettingsMixin = (Base) => class extends Base {
           </label>
           ${hint(this._t("settings_update_check_enabled_hint"))}
         </div>
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" data-settings-field="warn_unknown_states" ${s.warn_unknown_states !== false ? "checked" : ""}>
+            <span>${this._t("settings_warn_unknown_states")}</span>
+          </label>
+          ${hint(this._t("settings_warn_unknown_states_hint"))}
+        </div>
         </div>
       </div>
     </div>`;

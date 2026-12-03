@@ -13,6 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from . import ha_condition as hac
 from .models import ComfortMode, Condition, ConditionType, CoverConfig, CoverTarget, Rule
+from .state_check import unknown_states
 from .storage import resolve_active_scenario
 from .sun import (
     SUN_EVENT_DUSK,
@@ -329,6 +330,9 @@ class RuleEngine:
             "valid": compiled.valid,
             "error": compiled.error,
             "error_code": compiled.error_code,
+            "unknown_states": (
+                unknown_states(self.hass, condition.params.get("config")) if compiled.valid else []
+            ),
         }
 
     def _rule_applies_to_cover(self, rule: Rule, cover: CoverConfig) -> bool:

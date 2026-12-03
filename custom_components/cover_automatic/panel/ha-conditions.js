@@ -316,7 +316,25 @@ export const HaConditionsMixin = (Base) => class extends Base {
     if (Array.isArray(st.unknown_entities) && st.unknown_entities.length) {
       html += `<div class="ha-msg ha-msg-warn">${this._esc(this._t("ha_unknown_entities"))}${this._colon()}${this._esc(st.unknown_entities.join(", "))}</div>`;
     }
+    for (const u of this._haUnknownStates(st)) {
+      html += `<div class="ha-msg ha-msg-warn" data-unknown-state>⚠ ${this._esc(this._haUnknownStateText(u))}</div>`;
+    }
     return html;
+  }
+
+  // Text of one unknown state (one pass: a value holding "{entity}" or "$&"
+  // is shown as is).
+  _haUnknownStateText(u) {
+    const values = { value: String(u.value), entity: this._haEntityName(u.entity_id) };
+    return this._t("ha_unknown_state").replace(/\{(value|entity)\}/g, (m, name) => values[name]);
+  }
+
+  // State values the tested entity cannot take (empty when the warning is
+  // turned off in the settings).
+  _haUnknownStates(st) {
+    if (!st || !Array.isArray(st.unknown_states)) return [];
+    if (this._config?.settings?.warn_unknown_states === false) return [];
+    return st.unknown_states.filter(u => u && u.entity_id && u.value != null);
   }
 
   _haErrorText(st) {

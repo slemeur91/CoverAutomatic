@@ -99,7 +99,7 @@ export const LogMixin = (Base) => class extends Base {
       if (sc[d.from_id]) values.from = sc[d.from_id].name || d.from_id;
       if (sc[d.to_id]) values.to = sc[d.to_id].name || d.to_id;
     }
-    if (["rule", "rule_no_action", "safety_takeover", "safety_release", "safety_latched", "safety_rearmed", "safety_rearm_refused"].includes(key)) {
+    if (["rule", "rule_no_action", "condition_converted", "safety_takeover", "safety_release", "safety_latched", "safety_rearmed", "safety_rearm_refused"].includes(key)) {
       const rule = this._config?.rules?.[d.rule_id];
       values.rule = rule ? rule.name : (d.rule_name || d.rule_id || "");
     }

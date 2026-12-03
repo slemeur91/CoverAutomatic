@@ -223,5 +223,11 @@
     "invalid_comfort_range": {
       "message": "Der Kalt-Sollwert muss unter dem Warm-Sollwert liegen."
     }
+  },
+  "issues": {
+    "unknown_state": {
+      "title": "Regel „{rule}“ prüft einen Zustand, den die Entität nicht annehmen kann",
+      "description": "Die Regel **{rule}** prüft einen Zustand, der nicht zu den möglichen Zuständen der Entität gehört: {states}.\n\nDiese Bedingung kann nie erfüllt werden, die Regel greift also möglicherweise nie. Die Entität hat ihre Zustände vielleicht umbenannt oder übersetzt (z. B. wurden die Météo-France-Warnungen in Home Assistant 2026.12 zu green/yellow/orange/red). Korrigieren Sie die Bedingung im CoverAutomatic-Panel (Reiter Regeln).\n\nDiese Warnung lässt sich in den CoverAutomatic-Einstellungen ausschalten („Zustände außerhalb der möglichen Werte melden“)."
+    }
   }
 }

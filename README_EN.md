@@ -433,6 +433,16 @@ Each condition has a **Form / YAML** button, is checked by Home Assistant while 
 entities it watches (rules react immediately to their changes). An invalid or
 incomplete condition is kept but is never met, and it is flagged in red.
 
+A state condition that tests a value its entity cannot take (renamed `input_select` option, states translated
+by an integration…) is flagged with a ⚠ on the rule and under the condition, and with a warning in Home Assistant's
+**Repairs** while the rule is enabled. Only entities that publish their possible states (sensors with a list of
+values, `input_select`, `select`) are checked; nothing is blocked or changed. This warning can be turned off in
+**Settings > Automation > Flag states absent from the possible values**.
+
+> **Météo-France (Home Assistant 2026.12):** the alert sensor state changed from `Vert` / `Jaune` / `Orange` /
+> `Rouge` to `green` / `yellow` / `orange` / `red`. Conditions testing the old state are converted automatically
+> once (written to the Log); the per-risk attributes ("Vent violent"…), still in French, are not changed.
+
 ### Created entities
 
 For each managed cover, a "CoverAutomatic *cover name*" device groups:
@@ -592,13 +602,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.5.2
+2.6.0
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.5.2 (2026-12-02), based on the original version
+Latest version: v2.6.0 (2026-12-03), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

@@ -1520,6 +1520,7 @@ export const PANEL_STYLES = `
   .ha-msg-info { color: var(--ca-secondary-text); background: color-mix(in srgb, var(--ca-secondary-text) 10%, transparent); }
   .ha-convert { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 10px; }
   .chip.chip-error { color: var(--ca-error); background: color-mix(in srgb, var(--ca-error) 12%, transparent); }
+  .chip.chip-warn { color: var(--ca-warning); background: color-mix(in srgb, var(--ca-warning) 12%, transparent); }
   @media (max-width: 600px) { .ha-params .form-row { grid-template-columns: 1fr; } }
   .day-btn {
     padding: 4px 8px; border: 1px solid var(--ca-border); border-radius: 4px;

@@ -223,5 +223,11 @@
     "invalid_comfort_range": {
       "message": "La consigne froide doit être inférieure à la consigne chaude."
     }
+  },
+  "issues": {
+    "unknown_state": {
+      "title": "La règle « {rule} » teste un état que l'entité ne peut pas prendre",
+      "description": "La règle **{rule}** teste un état absent des états possibles de l'entité : {states}.\n\nCette condition ne peut jamais être remplie, la règle risque donc de ne jamais s'appliquer. L'entité a peut-être renommé ou traduit ses états (par exemple, les alertes Météo-France sont passées à green/yellow/orange/red dans Home Assistant 2026.12). Corrigez la condition dans le panneau CoverAutomatic (onglet Règles).\n\nCet avertissement peut être désactivé dans les paramètres de CoverAutomatic (« Signaler les états absents des valeurs possibles »)."
+    }
   }
 }

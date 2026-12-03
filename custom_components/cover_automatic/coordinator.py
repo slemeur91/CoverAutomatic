@@ -38,6 +38,7 @@ from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .pause import PauseMixin, pause_running
 from .reload import ReloadMixin
+from .state_check import StateCheckMixin
 from .status import StatusMixin
 from .storage import ActivityLogStorage, CoverAutomaticStorage
 from .sun import get_facade_sun_times, is_sun_on_facade
@@ -53,7 +54,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
-    LatchMixin, NamingMixin, PauseMixin, DataUpdateCoordinator[dict[str, Any]],
+    LatchMixin, NamingMixin, PauseMixin, StateCheckMixin, DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
 
@@ -535,6 +536,13 @@ class CoverAutomaticCoordinator(
         """Update data and evaluate rules."""
         if self._ha_stopping:
             return self.data or {"covers": {}, "facades": {}, "scenario": self.storage.active_scenario}
+        # State values of the native conditions: Météo-France migration
+        # (before compiling, so the converted conditions run this cycle) and
+        # repair issues for the values an entity cannot take.
+        try:
+            self._check_condition_states()
+        except Exception:  # noqa: BLE001 -- never block the update cycle
+            _LOGGER.exception("Failed to check the states of Home Assistant conditions")
         # Compile native Home Assistant conditions (async) so the rule
         # evaluation below can run them synchronously; track new entities.
         try:
@@ -816,6 +824,8 @@ class CoverAutomaticCoordinator(
 
         # Pending staggered wind commands must not run after unload
         self._cancel_wind_tasks()
+        # Repair issues are raised again by the next run
+        self._clear_state_issues()
         self._persist_runtime_state()
 
         # Cancel pending tilt tasks

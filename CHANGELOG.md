@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.6.0] - 2026-12-03
+
+### Added
+
+- Météo-France alert states (Home Assistant 2026.12): the alert sensor now reports `green` / `yellow` / `orange` / `red` instead of `Vert` / `Jaune` / `Orange` / `Rouge`, so a rule condition testing the old French state was never met any more. A one-shot migration converts these values in the Home Assistant conditions of the rules (nested `and` / `or` / `not` and value lists included, YAML text regenerated). Only the state of a sensor of the Météo-France integration that publishes the new states is converted: the per-risk attributes ("Vent violent"…), still in French, and every other entity are left alone, as is a condition that also tests another entity. While the sensor is not loaded yet, or Home Assistant still uses the French states, the migration waits and is tried again at the next update. Each conversion is written to the activity log.
+- States absent from the possible values: a "state" condition that tests a value its entity cannot take (renamed `input_select` option, states translated by an integration…) gets a ⚠ on its chip in the rule list and a message under the condition in the editor, and an enabled rule with such a condition raises a warning in Home Assistant's Repairs, removed once it is corrected (no warning is raised during the 2 minutes after startup, while entities are still loading). Only entities that publish their possible states (`options`: enum sensors, `input_select`, `select`) are checked; `unavailable` and `unknown` are always accepted, attributes and missing or unavailable entities are not judged. Nothing is blocked or changed: the rule still saves and runs as configured.
+- Setting "Flag states absent from the possible values" (Settings › Automation, on by default) to turn this warning off, in the panel and in Repairs.
+
 ## [2.5.2] - 2026-12-02
 
 ### Added

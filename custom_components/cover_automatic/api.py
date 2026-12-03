@@ -30,6 +30,7 @@ from .models import (
     finite_range,
     optional_entity_id,
 )
+from .state_check import unknown_states
 from .storage import SETTING_VALIDATORS, settings_cross_error
 
 if TYPE_CHECKING:
@@ -77,7 +78,7 @@ _SETTINGS_FIELDS = (
     "sun_heating_ignore_b", "sun_neutral_ignore_b", "preemptive_shading_b",
     "profile_a_scenarios", "profile_b_scenarios",
     "temp_color_thermometer", "pause_resume_on_match",
-    "rotate_facades_with_house",
+    "rotate_facades_with_house", "warn_unknown_states",
 )
 
 # Umlaut replacement map
@@ -219,6 +220,7 @@ def _build_config_response(
             "temp_color_thermometer": storage.temp_color_thermometer,
             "pause_resume_on_match": storage.pause_resume_on_match,
             "rotate_facades_with_house": storage.rotate_facades_with_house,
+            "warn_unknown_states": storage.warn_unknown_states,
         },
     }
     if hass:
@@ -865,6 +867,7 @@ async def ws_condition_validate(
         "error_column": None,
         "entities": [],
         "unknown_entities": [],
+        "unknown_states": [],
         "matched": None,
     }
     if yaml_error:
@@ -883,6 +886,7 @@ async def ws_condition_validate(
         error_code=compiled.error_code,
         entities=entities,
         unknown_entities=[e for e in entities if hass.states.get(e) is None],
+        unknown_states=unknown_states(hass, config) if compiled.valid else [],
         matched=hac.evaluate(hass, compiled) if compiled.valid else None,
     )
     connection.send_result(msg["id"], response)
