@@ -4,11 +4,11 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import time
+from datetime import datetime, time, timedelta
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.const import SUN_EVENT_SUNSET
+from homeassistant.const import SUN_EVENT_SUNRISE, SUN_EVENT_SUNSET
 from homeassistant.util import dt as dt_util
 
 from . import ha_condition as hac
@@ -16,6 +16,7 @@ from .models import ComfortMode, Condition, ConditionType, CoverConfig, CoverTar
 from .state_check import unknown_states
 from .storage import resolve_active_scenario
 from .sun import (
+    SUN_EVENT_DAWN,
     SUN_EVENT_DUSK,
     get_dawn_time,
     get_dusk_time,
@@ -80,6 +81,36 @@ _DEFAULT_OCCUPIED_STATES = frozenset(
 )
 
 
+# Conditions relative to a sun event (offset in minutes), and those events
+_SUN_TIME_TYPES = frozenset({
+    ConditionType.TIME_AFTER_SUNRISE, ConditionType.TIME_AFTER_SUNSET,
+    ConditionType.TIME_BEFORE_SUNRISE, ConditionType.TIME_BEFORE_SUNSET,
+    ConditionType.TIME_AFTER_DAWN, ConditionType.TIME_BEFORE_DAWN,
+    ConditionType.TIME_AFTER_DUSK, ConditionType.TIME_BEFORE_DUSK,
+})
+_SUN_EVENTS = (SUN_EVENT_SUNRISE, SUN_EVENT_SUNSET, SUN_EVENT_DAWN, SUN_EVENT_DUSK)
+
+
+def _clock(value: Any, default_second: int) -> tuple[int, int, int] | None:
+    """(hour, minute, second) of an "HH:MM[:SS]" text, None when invalid.
+
+    Parsed like _eval_time_between: a value it rejects gives None.
+    """
+    try:
+        parts = str(value).split(":")
+        clock = time(int(parts[0]), int(parts[1]),
+                     int(parts[2]) if len(parts) > 2 else default_second)
+    except (ValueError, IndexError):
+        return None
+    return clock.hour, clock.minute, clock.second
+
+
+def _local_at(day: datetime, hour: int, minute: int, second: int) -> float:
+    """Timestamp of a local clock time on the day of `day`."""
+    start = dt_util.start_of_local_day(day)
+    return start.replace(hour=hour, minute=minute, second=second).timestamp()
+
+
 def _condition_signature(condition: Condition) -> str:
     """Identity of a condition's settings: editing it restarts its duration."""
     return json.dumps(
@@ -123,6 +154,9 @@ class RuleEngine:
         # a restart: the duration then counts from the first evaluation.
         self._stable_since: dict[tuple[str, str, int, str], float] = {}
         self._stable_seen: dict[tuple[str, str, int, str], float] = {}
+        # monotonic() at which each running duration is reached: the
+        # coordinator evaluates again right then (next_time_change)
+        self._stable_due: dict[tuple[str, str, int, str], float] = {}
         self._stable_purged_at = monotonic()
         # A condition not evaluated for longer than this (rule outside the
         # active scenario, disabled...) may have changed meanwhile: its
@@ -149,9 +183,8 @@ class RuleEngine:
             for entity_id in set(cache) - keep:
                 cache.pop(entity_id, None)
         self._comfort_range_warned &= keep
-        for key in [k for k in self._stable_since if k[1] not in keep]:
-            self._stable_since.pop(key, None)
-            self._stable_seen.pop(key, None)
+        for key in [k for k in self._stable_seen if k[1] not in keep]:
+            self._forget_stable(key)
 
     def _forget_comfort(self, entity_id: str) -> None:
         """No usable comfort mode any more: stop reporting a stale one."""
@@ -415,15 +448,21 @@ class RuleEngine:
         now = monotonic()
         self._purge_stable_states(now)
         if not met:
-            self._stable_since.pop(key, None)
-            self._stable_seen.pop(key, None)
+            self._forget_stable(key)
             return False
         seen = self._stable_seen.get(key)
         if seen is not None and now - seen > self.stable_max_gap:
             self._stable_since.pop(key, None)
         since = self._stable_since.setdefault(key, now)
         self._stable_seen[key] = now
+        self._stable_due[key] = since + minutes * 60
         return now - since >= minutes * 60
+
+    def _forget_stable(self, key: tuple[str, str, int, str]) -> None:
+        """Drop the running duration of a condition (all its states)."""
+        self._stable_since.pop(key, None)
+        self._stable_seen.pop(key, None)
+        self._stable_due.pop(key, None)
 
     def _purge_stable_states(self, now: float) -> None:
         """Drop stability timers no longer evaluated (edited or removed rule)."""
@@ -432,8 +471,7 @@ class RuleEngine:
         self._stable_purged_at = now
         limit = max(600.0, self.stable_max_gap)
         for key in [k for k, seen in self._stable_seen.items() if now - seen > limit]:
-            self._stable_since.pop(key, None)
-            self._stable_seen.pop(key, None)
+            self._forget_stable(key)
 
     def _evaluate_final(
         self, condition: Condition, cover: CoverConfig | None, *, update_state: bool = True
@@ -1230,6 +1268,56 @@ class RuleEngine:
             if now - self._threshold_stamps.get(key, 0.0) > HYSTERESIS_STATE_MAX_AGE:
                 self._threshold_states.pop(key, None)
                 self._threshold_stamps.pop(key, None)
+
+    def next_time_change(self, now: float) -> float | None:
+        """Next moment (timestamp) a condition may change with the clock alone.
+
+        Between two scans (60 s) the rules are only evaluated again when a
+        tracked entity changes: without this, "from 06:00", "after sunset"
+        or a stability duration could take effect up to a minute late. The
+        moments returned may include some where nothing changes (a few spare
+        evaluations rather than a missed one): fixed times, the sun events
+        plus every configured offset (the daytime windows are widened by
+        the offsets of other conditions, see _configured_offsets), midnight
+        (day of week, workday, "today's" sun events) and the end of the
+        stability durations running. Native HA conditions keep the scan.
+        """
+        today = dt_util.now()
+        days = (today, today + timedelta(days=1))
+        candidates = [dt_util.start_of_local_day(days[1]).timestamp()]
+        # Stability durations still running: reached in (due - monotonic) s
+        clock = monotonic()
+        candidates += [now + due - clock for due in self._stable_due.values() if due > clock]
+        offsets: set[int] = set()
+        for rule in self.storage.rules.values():
+            if not rule.enabled:
+                continue
+            for cond in rule.conditions:
+                if cond.type == ConditionType.TIME_BETWEEN:
+                    params = cond.params
+                    start = _clock(params.get("start_time") or params.get("start", "00:00"), 0)
+                    end = _clock(params.get("end_time") or params.get("end", "23:59"), 59)
+                    if start is None or end is None:
+                        continue  # never met (see _eval_time_between)
+                    for day in days:
+                        # The evaluator ignores the seconds of the start
+                        candidates.append(_local_at(day, start[0], start[1], 0))
+                        # The end second is included: false right after it
+                        candidates.append(_local_at(day, *end))
+                elif cond.type in _SUN_TIME_TYPES:
+                    try:
+                        offsets.add(int(cond.params.get("offset", 0)))
+                    except (TypeError, ValueError):
+                        continue
+        if offsets:
+            offsets.add(0)
+            for event in _SUN_EVENTS:
+                for day_offset in (0, 1):
+                    event_time = get_sun_event_time(self.hass, event, day_offset)
+                    if event_time is not None:
+                        candidates += [event_time + offset * 60 for offset in offsets]
+        future = [moment for moment in candidates if moment > now]
+        return min(future) if future else None
 
     def _eval_time_between(self, condition: Condition) -> bool:
         """Evaluate time_between condition."""

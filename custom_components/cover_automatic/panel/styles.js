@@ -235,7 +235,7 @@ export const PANEL_STYLES = `
     background: var(--ca-card-bg);
     border-radius: var(--ca-radius);
     box-shadow: var(--ca-shadow);
-    border: 1px solid var(--ca-border);
+    border: 2px solid var(--ca-border);
     overflow: hidden;
     /* clip (where supported) keeps the rounded corners without becoming a
        scroll container, so the rule editor's sticky save bar can stick. */
@@ -587,7 +587,7 @@ export const PANEL_STYLES = `
     top: 16px;
     padding: 8px;
     background: var(--ca-card-bg);
-    border: 1px solid var(--ca-border);
+    border: 2px solid var(--ca-border);
     border-radius: var(--ca-radius);
   }
   .settings-nav-btn {
@@ -1316,23 +1316,31 @@ export const PANEL_STYLES = `
     line-height: 1;
   }
   .drag-handle:active { cursor: grabbing; }
+  /* A rule (row and editor) is framed like a scenario card */
+  .rule-block {
+    border: 2px solid var(--ca-border);
+    border-radius: var(--ca-radius);
+    margin-bottom: 10px;
+    background: var(--ca-card-bg);
+    transition: all var(--ca-transition);
+  }
+  .rule-block:hover { box-shadow: var(--ca-shadow); }
+  .rule-block.rule-active { border-color: var(--ca-active); }
+  .rule-block.expanded { border-color: var(--ca-primary); }
+  /* Inside its block: no frame of its own, corners following the block */
   .rule-row {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    border: 1px solid var(--ca-border);
-    border-left: 3px solid transparent;
-    border-radius: var(--ca-radius);
-    margin-bottom: 8px;
+    border-radius: calc(var(--ca-radius) - 2px);
     background: var(--ca-card-bg);
     transition: all var(--ca-transition);
   }
   .rule-row.rule-active {
-    border-left-color: var(--ca-active);
     background: color-mix(in srgb, var(--ca-active) 6%, var(--ca-card-bg));
   }
-  .rule-row:hover { box-shadow: var(--ca-shadow); }
+  .rule-block.expanded .rule-row { border-radius: calc(var(--ca-radius) - 2px) calc(var(--ca-radius) - 2px) 0 0; }
   /* Pulsing highlight when a rule is opened from the cover table */
   .rule-row.rule-highlight {
     animation: ca-rule-pulse 1.6s ease-out;
@@ -1342,8 +1350,8 @@ export const PANEL_STYLES = `
     40%  { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ca-action) 30%, transparent); }
     100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ca-action) 0%, transparent); }
   }
+  .rule-block:has(.rule-row.drag-over) { border-color: var(--ca-primary); }
   .rule-row.drag-over {
-    border-color: var(--ca-primary);
     box-shadow: 0 0 0 2px rgba(var(--rgb-primary-color, 3, 169, 244), 0.3);
   }
   .rule-row.dragging { opacity: 0.4; }

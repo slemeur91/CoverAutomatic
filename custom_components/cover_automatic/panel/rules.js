@@ -134,6 +134,8 @@ export const RulesMixin = (Base) => class extends Base {
       const isActive = matchedCovers.length > 0;
 
       const activeClass = isActive ? " rule-active" : "";
+      // The row and its editor in one frame, like a scenario card
+      html += `<div class="rule-block${activeClass}${isExpanded ? " expanded" : ""}">`;
       html += filtering
         ? `<div class="rule-row${activeClass}" data-rule-id="${this._esc(r.id)}">`
         : `<div class="rule-row${activeClass}${dragging}${dragOver}" draggable="true" data-rule-id="${this._esc(r.id)}" data-action="rule-drag">`;
@@ -214,6 +216,7 @@ export const RulesMixin = (Base) => class extends Base {
         html += this._renderRuleEditor(this._edRule(r.id) || r);
       }
       html += '</div>';
+      html += '</div>'; // rule-block
     }
 
     // Add rule button/form

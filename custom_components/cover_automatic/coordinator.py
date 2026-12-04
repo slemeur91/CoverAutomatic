@@ -42,6 +42,7 @@ from .state_check import StateCheckMixin
 from .status import StatusMixin
 from .storage import ActivityLogStorage, CoverAutomaticStorage
 from .sun import get_facade_sun_times, is_sun_on_facade
+from .time_change import TimeChangeMixin
 from .tracking import TrackingMixin
 from .wind import WindMixin
 
@@ -54,7 +55,8 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
-    LatchMixin, NamingMixin, PauseMixin, StateCheckMixin, DataUpdateCoordinator[dict[str, Any]],
+    LatchMixin, NamingMixin, PauseMixin, StateCheckMixin, TimeChangeMixin,
+    DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
 
@@ -620,6 +622,9 @@ class CoverAutomaticCoordinator(
 
         # Store result first so async_apply_positions can use it
         self.data = result
+        # Evaluate again right when a time condition may change (also in
+        # the startup grace period: the cycle it triggers skips the moves)
+        self._schedule_time_change()
 
         # Skip position application during startup grace period to avoid
         # unnecessary movements caused by incomplete sensor data (e.g. sun.sun,
@@ -824,6 +829,7 @@ class CoverAutomaticCoordinator(
 
         # Pending staggered wind commands must not run after unload
         self._cancel_wind_tasks()
+        self._cancel_time_change()
         # Repair issues are raised again by the next run
         self._clear_state_issues()
         self._persist_runtime_state()

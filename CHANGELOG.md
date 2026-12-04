@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.0] - 2026-12-04
+
+### Changed
+
+- Time conditions take effect on time: the rules were only evaluated again every 60 s or when a tracked entity changed, so "between 06:00 and 22:00", "after sunset +30 min" or the end of a "For at least" duration could act up to a minute late. After each update cycle (startup grace period included), the integration now sets a single timer at the next moment a condition can change with the clock alone (start and end of a time window, today and tomorrow; the sun events plus each offset configured in the enabled rules; midnight for day of the week, workday and "today's" sun events; the end of the stability durations running) and asks for an update 0.2 s after it. The update it triggers is an ordinary one: the minimum time between changes, wind protection, window locks and pauses still apply. Home Assistant conditions keep the 60 s scan. If the next moment cannot be computed, it is logged and the 60 s scan goes on.
+- Panel: each rule is framed together with its editor, like a scenario card (2 px border, green when the rule wins, blue when its editor is open, highlighted while a rule is dragged over it). The cards, scenario cards and the Settings menu now have a 2 px border too; inner boxes, chips and buttons keep 1 px.
+
 ## [2.6.0] - 2026-12-03
 
 ### Added

@@ -108,6 +108,9 @@ V2 gathers all changes made since the original version 1.61.1.
   is then the maximum). Global setting, can be changed per cover.
 - **Stability duration**: "For at least (min)" in the integration's own conditions (sun, temperatures, occupancy,
   weather…); the condition only counts once met without interruption for that long.
+- **Schedules applied on time**: a time condition ("between 06:00 and 22:00", "after sunset +30 min"…), the change of
+  day and the end of a stability duration take effect at that very moment, no longer up to a minute later. The
+  protections stay the same (delay between two moves, wind, windows, pauses).
 - **Do nothing**: a rule can leave the cover where it is instead of giving it a position. Placed above the others,
   it blocks the lower rules, shading included.
 - **Duplicate a rule**: the copy is created right below the original. ▲▼ buttons to order conditions, groups
@@ -160,6 +163,7 @@ V2 gathers all changes made since the original version 1.61.1.
 ### Interface
 - **Cover sheet** in collapsible sections: General, Window, Room, Automation.
 - **Rule editor**: collapsible conditions, draft kept, warning before losing unsaved changes.
+  Each rule is framed together with its editor, like a scenario card: green frame when it wins, blue when it is open.
 - **Scenarios tab**: rules listed by priority, disabled rules greyed out, "Safety" badge.
 - **Log** filterable per cover and per type (scenario changes included), with a button on the cover sheet.
 - **Mobile**: cover sheet header reachable below the notch, short labels, scroll position and input kept.
@@ -602,13 +606,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.6.0
+2.7.0
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.6.0 (2026-12-03), based on the original version
+Latest version: v2.7.0 (2026-12-04), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

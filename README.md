@@ -109,6 +109,9 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   est alors un maximum). Réglage global, modifiable par volet.
 - **Durée de stabilité** : « Depuis au moins (min) » dans les conditions de l'intégration (soleil, températures,
   occupation, météo…) ; la condition ne compte qu'une fois remplie sans interruption pendant cette durée.
+- **Horaires appliqués à l'heure exacte** : une condition horaire (« entre 06:00 et 22:00 », « après le coucher +30 min »…),
+  le changement de jour et la fin d'une durée de stabilité sont pris en compte à l'instant même, et non plus jusqu'à une
+  minute plus tard. Les protections restent les mêmes (délai entre deux mouvements, vent, fenêtres, pauses).
 - **Ne rien faire** : une règle peut laisser le volet où il est au lieu de lui donner une position. Placée au-dessus
   des autres, elle bloque les règles de priorité inférieure, ombrage compris.
 - **Dupliquer une règle** : la copie est créée juste sous l'original. Boutons ▲▼ pour ordonner les conditions, les groupes
@@ -161,6 +164,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
 ### Interface
 - **Fiche volet** en sections repliables : Général, Fenêtre, Pièce, Automatisation.
 - **Éditeur de règles** : conditions repliables, brouillon conservé, avertissement avant de perdre des modifications.
+  Chaque règle est encadrée avec son éditeur, comme une carte de scénario : cadre vert quand elle l'emporte, bleu
+  quand elle est ouverte.
 - **Onglet Scénarios** : règles listées par priorité, règles désactivées grisées, badge « Sécurité ».
 - **Journal** filtrable par volet et par type (dont les changements de scénario), avec un bouton depuis la fiche du volet.
 - **Mobile** : en-tête de la fiche accessible sous l'encoche, libellés courts, défilement et saisie conservés.
@@ -606,13 +611,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.6.0
+2.7.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.6.0 (2026-12-03), basée sur la version d'origine
+Dernière version : v2.7.0 (2026-12-04), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 
