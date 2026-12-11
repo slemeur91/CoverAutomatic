@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.7.1] - 2026-12-11
+
+### Changed
+
+- Rule editor: the entity fields of the conditions "State is" and "Numeric value" (created before the Home Assistant conditions; the add menu now creates Home Assistant conditions) show the entity name and its current state below, as the entity fields of Settings and of the cover sheet do, for example "Domicile · Présent". The state is translated by Home Assistant (unit added when Home Assistant does not format it). The field keeps the entity id, which is what is saved. An id no entity has shows "Entity not found" in orange, without blocking the save (the entity may not be loaded yet); an empty field or a text being typed shows nothing. The line follows the typing (a pick in the suggestion list included) and the state changes, without rebuilding the field: no lost focus, the suggestion list stays open. The "current value" line of the Home Assistant conditions is unchanged.
+- Rule editor lighter on large installations: its entity fields (conditions and Home Assistant conditions) share a single list of suggestions instead of one list of every entity per field.
+
 ## [2.7.0] - 2026-12-04
 
 ### Changed

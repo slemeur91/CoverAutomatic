@@ -740,3 +740,42 @@ def test_unknown_state_setting_saved(mount) -> None:
     m.page.wait_for_timeout(300)
     assert m.ws("cover_automatic/settings/update")[-1]["warn_unknown_states"] is False
     assert m.errors() == []
+
+
+def test_condition_entity_name_and_state(mount) -> None:
+    """A condition entity field shows "name · state" below, kept up to date without touching the field."""
+    m = mount("fr")
+    m.js("window.__el._activeTab = 'rules'; window.__el._setExpandedRule('test_conditions_diverses'); window.__el._render()")
+    m.page.wait_for_timeout(300)
+    m.click('[data-action="rule-cond-collapse-all"]')  # conditions open
+    field = m.root("input[data-cond-entity]").first
+    info = m.root("[data-cond-entity-info]").first
+    assert field.input_value() == "input_select.domicile"  # the stored id stays in the field
+    # One suggestion list for every entity field of the editor
+    assert m.js("window.__el.shadowRoot.querySelectorAll('datalist').length") == 1
+    assert field.get_attribute("list") == "ca-rule-entities"
+    assert info.inner_text() == "Domicile · Présent"
+    # While typing: nothing for a partial text, a warning for an unknown entity
+    field.click()
+    field.fill("input_sel")
+    assert info.inner_text() == ""
+    field.fill("sensor.absent")
+    assert info.inner_text() == "Entité introuvable"
+    assert m.root("[data-cond-entity-info] .entity-missing").count() == 1
+    # Not blocking: the typed value goes to the draft
+    assert m.js("window.__el._edRule('test_conditions_diverses').conditions"
+                ".find(c => c.type === 'state_is').params.entity_id") == "sensor.absent"
+    field.fill("input_select.domicile")
+    assert info.inner_text() == "Domicile · Présent"
+    # State change: the line follows, the field is the same element and keeps the focus
+    m.js("window.__mark = window.__el.shadowRoot.querySelector('input[data-cond-entity]')")
+    m.js("""(() => {
+      const hass = window.__hass;
+      const st = hass.states["input_select.domicile"];
+      const states = { ...hass.states, "input_select.domicile": { ...st, state: "Absent" } };
+      window.__el.hass = { ...hass, states };
+    })()""")
+    m.page.wait_for_timeout(100)
+    assert info.inner_text() == "Domicile · Absent"
+    assert m.js("window.__mark === window.__el.shadowRoot.activeElement")
+    assert m.errors() == []

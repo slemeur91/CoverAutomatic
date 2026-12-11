@@ -251,7 +251,8 @@ export const RulesMixin = (Base) => class extends Base {
     const facades = this._config.facades || {};
     const covers = this._config.covers || {};
 
-    let html = '';
+    // Suggestions of all its entity fields (conditions re-rendered alone keep it)
+    let html = this._ruleEntityDatalist();
 
     const rid = this._esc(rule.id);
     const hasTilt = this._ruleUsesTilt(rule.facade_ids || [], rule.cover_ids || [])

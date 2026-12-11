@@ -1,4 +1,5 @@
 // CoverAutomatic panel -- core: lifecycle, config loading, rendering shell, shared helpers.
+import { ENTITY_ID_RE, RULE_ENTITY_LIST } from "./constants.js";
 import { I18N } from "./i18n.js";
 import { PANEL_STYLES } from "./styles.js";
 
@@ -82,6 +83,8 @@ export class PanelCore extends HTMLElement {
       this._render();
       return;
     }
+    // Entities of the open rule's conditions (any entity, not in the list below)
+    this._patchCondEntityInfos();
     // HA assigns a new hass object on every state change anywhere in the
     // system. Only re-render when an entity this panel displays changed.
     if (!this._relevantStatesChanged(prevHass, hass)) return;
@@ -771,6 +774,47 @@ export class PanelCore extends HTMLElement {
       + this._renderSensorValue(entityId, unit || undefined);
   }
 
+  // Same information for the entity fields of the rule conditions, on one
+  // line: "Name · state" (state translated by Home Assistant), or "Entity
+  // not found" for an id no entity has (not blocking: the entity may not be
+  // loaded yet). Nothing while the text is not an entity id (empty, typed).
+  _condEntityInfoHtml(value) {
+    const id = String(value ?? "").trim();
+    if (!ENTITY_ID_RE.test(id) || !this._hass?.states) return "";
+    const st = this._hass.states[id];
+    if (!st) return `<div class="entity-missing">${this._esc(this._t("entity_missing"))}</div>`;
+    let shown = this._haStateLabel(st, null, st.state);
+    // Without Home Assistant's formatter, the unit is added by hand
+    const unit = st.attributes.unit_of_measurement;
+    if (unit && shown === String(st.state)) shown += " " + unit;
+    const name = st.attributes.friendly_name;
+    return `<div class="entity-name">${name && name !== id ? this._esc(name) + " · " : ""}${this._esc(shown)}</div>`;
+  }
+
+  // Entity field of the rule editor (conditions, native HA conditions): a
+  // text input on the suggestion list shared by the editor (see
+  // _ruleEntityDatalist), any entity accepted, free text allowed.
+  _ruleEntityInput(value, attrs) {
+    const list = this._hass?.states ? ` list="${RULE_ENTITY_LIST}"` : "";
+    return `<input type="text"${list} value="${this._esc(String(value))}" placeholder="${this._esc(this._t("param_entity_search"))}"`
+      + ` autocomplete="off" spellcheck="false" ${attrs}>`;
+  }
+
+  // Every entity once, for all the entity fields of the open rule editor
+  // (a list per field repeated thousands of options on a large install).
+  _ruleEntityDatalist() {
+    const states = this._hass?.states;
+    if (!states) return "";
+    const entities = Object.values(states)
+      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
+    let html = `<datalist id="${RULE_ENTITY_LIST}">`;
+    for (const e of entities) {
+      // value: the entity id (what is stored); label: the friendly name
+      html += `<option value="${this._esc(e.entity_id)}">${this._esc(e.attributes.friendly_name || e.entity_id)}</option>`;
+    }
+    return html + "</datalist>";
+  }
+
   // Value typed or pasted in an entity field: the entity id to store (null =
   // none), or the reason it is refused. An exact entity name is accepted
   // too. `stored`: the saved value, always accepted (it may not be loaded).
@@ -793,7 +837,7 @@ export class PanelCore extends HTMLElement {
         }
       }
     }
-    if (!/^[a-z0-9_]+\.[a-z0-9_]+$/.test(v) || (states && !states[v])) {
+    if (!ENTITY_ID_RE.test(v) || (states && !states[v])) {
       return { ok: false, error: this._t("entity_not_found").replace("{id}", v) };
     }
     if (doms.length && !doms.includes(v.split(".")[0])) {

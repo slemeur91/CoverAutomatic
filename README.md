@@ -165,7 +165,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
 - **Fiche volet** en sections repliables : Général, Fenêtre, Pièce, Automatisation.
 - **Éditeur de règles** : conditions repliables, brouillon conservé, avertissement avant de perdre des modifications.
   Chaque règle est encadrée avec son éditeur, comme une carte de scénario : cadre vert quand elle l'emporte, bleu
-  quand elle est ouverte.
+  quand elle est ouverte. Sous le champ entité des conditions « L'état est » et « Valeur numérique », le nom
+  de l'entité et son état actuel (« Entité introuvable » en orange si elle n'existe pas).
 - **Onglet Scénarios** : règles listées par priorité, règles désactivées grisées, badge « Sécurité ».
 - **Journal** filtrable par volet et par type (dont les changements de scénario), avec un bouton depuis la fiche du volet.
 - **Mobile** : en-tête de la fiche accessible sous l'encoche, libellés courts, défilement et saisie conservés.
@@ -611,13 +612,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.7.0
+2.7.1
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.7.0 (2026-12-04), basée sur la version d'origine
+Dernière version : v2.7.1 (2026-12-11), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

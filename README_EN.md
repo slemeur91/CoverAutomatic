@@ -164,6 +164,8 @@ V2 gathers all changes made since the original version 1.61.1.
 - **Cover sheet** in collapsible sections: General, Window, Room, Automation.
 - **Rule editor**: collapsible conditions, draft kept, warning before losing unsaved changes.
   Each rule is framed together with its editor, like a scenario card: green frame when it wins, blue when it is open.
+  Under the entity field of the "State is" and "Numeric value" conditions, the entity name and its current state
+  ("Entity not found" in orange when it does not exist).
 - **Scenarios tab**: rules listed by priority, disabled rules greyed out, "Safety" badge.
 - **Log** filterable per cover and per type (scenario changes included), with a button on the cover sheet.
 - **Mobile**: cover sheet header reachable below the notch, short labels, scroll position and input kept.
@@ -606,13 +608,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.7.0
+2.7.1
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.7.0 (2026-12-04), based on the original version
+Latest version: v2.7.1 (2026-12-11), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

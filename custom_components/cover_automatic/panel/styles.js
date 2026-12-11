@@ -714,6 +714,8 @@ export const PANEL_STYLES = `
   .entity-info:empty { display: none; }
   .entity-name { font-size: 12px; color: var(--ca-secondary-text); margin-top: 3px; }
   .entity-error { font-size: 12px; color: var(--ca-danger); margin-top: 3px; }
+  /* Condition entity not found: a warning only (it may not be loaded yet) */
+  .entity-missing { font-size: 12px; color: var(--ca-warning); margin-top: 3px; }
   /* Sensor live value */
   .sensor-current-value {
     font-size: 12px;

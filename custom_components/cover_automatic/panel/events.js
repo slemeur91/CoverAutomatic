@@ -636,6 +636,7 @@ export const EventsMixin = (Base) => class extends Base {
     // Condition param input (live update local state)
     if (el.matches('[data-action="cond-param"]')) {
       this._updateConditionParam(el);
+      if (el.hasAttribute("data-cond-entity")) this._updateCondEntityInfo(el);
       return;
     }
 

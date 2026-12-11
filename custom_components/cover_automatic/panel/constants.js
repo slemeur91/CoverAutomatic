@@ -6,6 +6,11 @@
 // Keep in sync with MAX_CONDITION_GROUPS in models.py
 export const MAX_CONDITION_GROUPS = 10;
 
+// Format of an entity id (domain.object_id)
+export const ENTITY_ID_RE = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+// Suggestions shared by every entity field of the rule editor
+export const RULE_ENTITY_LIST = "ca-rule-entities";
+
 export const SCENARIO_ICON_CHOICES = [
   "mdi:home", "mdi:home-variant",
   "mdi:white-balance-sunny", "mdi:weather-sunny",

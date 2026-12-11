@@ -283,19 +283,8 @@ export const HaConditionsMixin = (Base) => class extends Base {
   }
 
   _renderHaEntityInput(rule, idx, value) {
-    const attrs = `data-action="ha-form" data-field="entity" data-rule="${this._esc(rule.id)}" data-idx="${idx}"`;
-    if (!this._hass || !this._hass.states) {
-      return `<input type="text" value="${this._esc(value || "")}" ${attrs}>`;
-    }
-    const listId = `ca-ha-ent-${this._esc(rule.id)}-${idx}`;
-    const entities = Object.values(this._hass.states)
-      .sort((a, b) => (a.attributes.friendly_name || a.entity_id).localeCompare(b.attributes.friendly_name || b.entity_id));
-    let html = `<input type="text" list="${listId}" value="${this._esc(value || "")}" placeholder="${this._t("param_entity_search")}" autocomplete="off" ${attrs}>`;
-    html += `<datalist id="${listId}">`;
-    for (const e of entities) {
-      html += `<option value="${this._esc(e.entity_id)}">${this._esc(e.attributes.friendly_name || e.entity_id)}</option>`;
-    }
-    return html + "</datalist>";
+    return this._ruleEntityInput(value || "",
+      `data-action="ha-form" data-field="entity" data-rule="${this._esc(rule.id)}" data-idx="${idx}"`);
   }
 
   _renderHaStatus(ruleId, idx, formModel) {
