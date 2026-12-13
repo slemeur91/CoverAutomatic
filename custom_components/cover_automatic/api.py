@@ -49,7 +49,7 @@ _UPDATABLE_COVER_FIELDS = (
     "inverted_tilt", "indoor_temp_sensor",
     "comfort_temp_min", "comfort_temp_max", "comfort_hysteresis",
     "comfort_temp_min_b", "comfort_temp_max_b", "comfort_hysteresis_b",
-    "lock_hold_position", "reload_on_no_move", "wind_protection",
+    "lock_hold_position", "reload_on_no_move", "always_send", "wind_protection",
     "min_position_change", "min_time_between_changes",
     "travel_time", "measured_travel_time",
     "occupancy_sensor", "occupancy_states",
@@ -1081,6 +1081,22 @@ async def ws_cover_rearm(
     connection.send_result(msg["id"], response)
 
 
+async def ws_cover_resend(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    storage: CoverAutomaticStorage,
+    coordinator: CoverAutomaticCoordinator,
+) -> None:
+    """Handle cover_automatic/cover/resend (send the rule's position again)."""
+    result = coordinator.resend([msg["entity_id"]])
+    if result["resent"]:
+        await coordinator.async_request_refresh()
+    response = _build_config_response(storage, hass, coordinator)
+    response["resend"] = result
+    connection.send_result(msg["id"], response)
+
+
 async def ws_get_log(
     hass: HomeAssistant,
     connection: websocket_api.ActiveConnection,
@@ -1243,6 +1259,7 @@ def async_setup_api(
                 vol.Optional("pause_resume_on_match"): vol.Any(bool, None),
                 vol.Optional("lock_hold_position"): bool,
                 vol.Optional("reload_on_no_move"): bool,
+                vol.Optional("always_send"): bool,
                 vol.Optional("wind_protection"): bool,
                 vol.Optional("min_position_change"): vol.Any(vol.All(int, vol.Range(min=1, max=50)), None),
                 vol.Optional("min_time_between_changes"): vol.Any(vol.All(int, vol.Range(min=60, max=3600)), None),
@@ -1420,6 +1437,13 @@ def async_setup_api(
         (
             f"{DOMAIN}/cover/resume",
             ws_cover_resume,
+            {
+                vol.Required("entity_id"): str,
+            },
+        ),
+        (
+            f"{DOMAIN}/cover/resend",
+            ws_cover_resend,
             {
                 vol.Required("entity_id"): str,
             },

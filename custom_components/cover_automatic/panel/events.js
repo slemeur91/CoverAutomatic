@@ -144,6 +144,7 @@ export const EventsMixin = (Base) => class extends Base {
       case "cover-add-cancel": this._addingCover = false; this._render(); break;
       case "cover-add": this._onCoverAdd(); break;
       case "cover-resume": this._onCoverResume(actionEl.dataset.id); break;
+      case "cover-resend": this._onCoverResend(actionEl.dataset.id); break;
       case "cover-rearm": this._onCoverRearm([actionEl.dataset.id]); break;
       case "covers-rearm-all": this._onCoverRearm(null); break;
       case "cover-command": this._onCoverCommand(actionEl.dataset.id, actionEl.dataset.cmd); break;

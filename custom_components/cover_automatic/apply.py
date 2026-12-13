@@ -144,6 +144,7 @@ class ApplyMixin:
                 # protective-exit bypass -- drop it so it cannot skip the
                 # time hysteresis on an unrelated move later.
                 self._post_protective_exit.discard(entity_id)
+                self._release_order(entity_id)
                 self._hysteresis_info[entity_id] = None
                 if cover_data.get("target_position") is not None:
                     _LOGGER.debug("[%s] No command: status %s", entity_id, status.value)
@@ -151,6 +152,7 @@ class ApplyMixin:
 
             target = cover_data.get("target_position")
             if target is None:
+                self._release_order(entity_id)
                 self._hysteresis_info[entity_id] = None
                 continue
 
@@ -163,6 +165,7 @@ class ApplyMixin:
 
             state = self.hass.states.get(entity_id)
             if state is None or state.state in ("unavailable", "unknown"):
+                self._drop_resend(entity_id)
                 continue
 
             # Skip covers that are physically moving. HmIP-style actuators keep
@@ -192,6 +195,10 @@ class ApplyMixin:
             # Open/close-only covers reach 0 or 100 only: compare with that,
             # otherwise an intermediate target is re-commanded every cycle.
             target = self._effective_position(entity_id, target)
+            # Cover not reporting its real position (option) or resend asked:
+            # command it even if it seems to be in place
+            order = (cover_data.get("matching_rule_id"), target)
+            must_send = self._must_send(entity_id, cover_raw, order)
 
             # Our own target changed (rule / scenario / rule disabled / rule
             # edited) while the cover is still travelling to the position this
@@ -270,7 +277,12 @@ class ApplyMixin:
 
             # Window state unknown (lock sensor unavailable, e.g. after a
             # restart): never lower the cover below its lock position.
-            if self._blocked_by_unknown_lock(entity_id, cover_raw, target, current):
+            # A cover whose position is not trusted counts as fully open.
+            fully_open = 0 if cover_raw.get("inverted", False) else 100
+            if self._blocked_by_unknown_lock(
+                entity_id, cover_raw, target, fully_open if must_send else current
+            ):
+                self._drop_resend(entity_id)
                 self._hysteresis_info[entity_id] = None
                 continue
 
@@ -288,7 +300,12 @@ class ApplyMixin:
             )
             # A safety rule's new target is sent once regardless of min_change
             safety_pending = safety and self._last_sent_target.get(entity_id) != target
-            if 0 < position_diff < min_change and not endpoint_pending and not safety_pending:
+            if (
+                0 < position_diff < min_change
+                and not endpoint_pending
+                and not safety_pending
+                and not must_send
+            ):
                 _LOGGER.debug(
                     "Skipping %s: position change %d < min %d",
                     entity_id, position_diff, min_change
@@ -322,6 +339,7 @@ class ApplyMixin:
                 and not status_just_reset
                 and not own_target_change
                 and not safety
+                and not must_send
             ):
                 _LOGGER.debug(
                     "Skipping %s: only %ds since last change (min %ds)",
@@ -335,7 +353,7 @@ class ApplyMixin:
             # Past the time-hysteresis check: consume the one-shot bypass.
             self._post_protective_exit.discard(entity_id)
 
-            position_changed = current != target
+            position_changed = current != target or must_send
             if position_changed:
                 if command_sent and stagger > 0:
                     await asyncio.sleep(stagger)
@@ -349,7 +367,12 @@ class ApplyMixin:
                             "[%s] Status changed during stagger, skipping command", entity_id
                         )
                         continue
-                _LOGGER.info("[%s] Moving %d%% -> %d%%", entity_id, current, target)
+                resent = current == target
+                _LOGGER.info(
+                    "[%s] Moving %d%% -> %d%%%s", entity_id, current, target,
+                    " (sent again)" if resent else "",
+                )
+                self._order_sent(entity_id, order)
                 self._hysteresis_info[entity_id] = None
                 self._last_positions[entity_id] = target
                 self._last_sent_target[entity_id] = target
@@ -362,13 +385,16 @@ class ApplyMixin:
                 if self._lost_command_retries:
                     self._lost_command_retries.pop(entity_id, None)
                 self._log(
-                    LOG_EVENT_POSITION, entity_id, f"{current}% -> {target}%",
-                    {"key": "position", "from": current, "to": target,
+                    LOG_EVENT_POSITION, entity_id,
+                    f"{target}% sent again" if resent else f"{current}% -> {target}%",
+                    {"key": "position_resent" if resent else "position", "from": current, "to": target,
                      "rule_id": cover_data.get("matching_rule_id")},
                 )
                 rule_id = cover_data.get("matching_rule_id")
                 rule_obj = self.storage.rules.get(rule_id) if rule_id else None
-                if rule_obj:
+                if resent:
+                    logbook_msg = i18n.text(self.hass, "resent", to_pos=target)
+                elif rule_obj:
                     logbook_msg = i18n.text(
                         self.hass, "moved_rule",
                         from_pos=current, to_pos=target, rule=rule_obj.name,

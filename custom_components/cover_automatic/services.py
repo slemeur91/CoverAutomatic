@@ -168,6 +168,17 @@ async def _handle_rearm(hass: HomeAssistant, call: ServiceCall) -> None:
             await coordinator.async_request_refresh()
 
 
+async def _handle_resend(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Handle resend service call (covers with always_send without entity_id)."""
+    entity_ids = call.data.get("entity_id")
+    for entry_data in _get_entries(hass).values():
+        result = entry_data.coordinator.resend(entity_ids or None)
+        if result["refused"]:
+            _LOGGER.info("resend: not driven by a rule now: %s", ", ".join(result["refused"]))
+        if result["resent"]:
+            await entry_data.coordinator.async_request_refresh()
+
+
 async def _handle_set_scenario(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_scenario service call."""
     scenario = call.data.get("scenario")
@@ -318,6 +329,7 @@ _SERVICES: tuple[tuple[str, Callable[[HomeAssistant, ServiceCall], Awaitable[Non
     ("pause_all", _handle_pause_all, _SCHEMA_NONE),
     ("resume_all", _handle_resume_all, _SCHEMA_NONE),
     ("rearm", _handle_rearm, _SCHEMA_ENTITIES_OPTIONAL),
+    ("resend", _handle_resend, _SCHEMA_ENTITIES_OPTIONAL),
     ("set_scenario", _handle_set_scenario, _SCHEMA_SCENARIO),
     ("export_config", _handle_export_config, _SCHEMA_PATH_OPTIONAL),
     ("import_config", _handle_import_config, _SCHEMA_PATH_REQUIRED),

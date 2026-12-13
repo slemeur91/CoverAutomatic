@@ -38,6 +38,7 @@ from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .pause import PauseMixin, pause_running
 from .reload import ReloadMixin
+from .resend import ResendMixin
 from .state_check import StateCheckMixin
 from .status import StatusMixin
 from .storage import ActivityLogStorage, CoverAutomaticStorage
@@ -54,7 +55,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class CoverAutomaticCoordinator(
-    TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ApplyMixin, StatusMixin,
+    TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ResendMixin, ApplyMixin, StatusMixin,
     LatchMixin, NamingMixin, PauseMixin, StateCheckMixin, TimeChangeMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
@@ -775,6 +776,10 @@ class CoverAutomaticCoordinator(
             for key, value in mapping.items():
                 if value == old_id:
                     mapping[key] = new_id
+        orders = self._orders()
+        for entity_id, order in orders.items():
+            if order is not None and order[0] == old_id:
+                orders[entity_id] = (new_id, order[1])
         if not isinstance(self.data, dict):
             return
         for cover_data in (self.data.get("covers") or {}).values():

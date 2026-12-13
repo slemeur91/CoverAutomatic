@@ -185,6 +185,16 @@
         }
       }
     },
+    "resend": {
+      "name": "Send position again",
+      "description": "Send the position of the covers' rule again, even if they seem to be in place. Ignored for a cover that is paused, manual, window locked or wind protected, or without a matching rule.",
+      "fields": {
+        "entity_id": {
+          "name": "Covers",
+          "description": "Covers to command. Empty: every cover with the option \"Always send the command\"."
+        }
+      }
+    },
     "set_scenario": {
       "name": "Set scenario",
       "description": "Set the active automation scenario. Use scenario IDs from your configuration.",

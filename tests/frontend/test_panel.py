@@ -254,6 +254,27 @@ def test_touch_tap_outside_leaves_field(mount) -> None:
     assert m.errors() == []
 
 
+def test_always_send_option_and_resend(mount) -> None:
+    """Cover not reporting its real position: option, suggestion, resend button, log entry."""
+    m = mount("fr")
+    m.js(f"window.__el._hass.states['{SALON}'].attributes.assumed_state = true")
+    m.tab("covers")
+    m.page.locator("tr", has_text="Volet du Salon").first.click()
+    m.page.wait_for_timeout(300)
+    m.click('.slide-panel.open .section-header[data-section="automation"]')
+    text = "window.__el.shadowRoot.querySelector('.slide-panel.open').textContent"
+    assert "Home Assistant signale une position supposée" in m.js(text)
+    m.click(f'.slide-panel.open [data-action="cover-resend"][data-id="{SALON}"]')
+    m.page.wait_for_timeout(200)
+    assert m.ws("cover_automatic/cover/resend")[-1]["entity_id"] == SALON
+    m.root('.slide-panel.open [data-action="cover-toggle"][data-field="always_send"]').dispatch_event("click")
+    m.page.wait_for_timeout(900)
+    saved = [c for c in m.ws("cover_automatic/cover/update") if "always_send" in c]
+    assert saved and saved[-1]["entity_id"] == SALON and saved[-1]["always_send"] is True
+    assert m.js("window.__el._formatLogMessage({ data: { key: 'position_resent', from: 0, to: 0 } })") == (
+        "0 % (commande renvoyée)")
+
+
 def test_reload_option_and_log(mount) -> None:
     """Cover option "reload the integration if the cover does not react" and its log entries."""
     m = mount("fr")

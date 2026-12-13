@@ -185,6 +185,16 @@
         }
       }
     },
+    "resend": {
+      "name": "Position erneut senden",
+      "description": "Sendet die Position der Regel erneut, auch wenn die Behänge bereits richtig zu stehen scheinen. Wird ignoriert, wenn der Behang pausiert, manuell, durch ein Fenster gesperrt oder im Windschutz ist oder keine Regel zutrifft.",
+      "fields": {
+        "entity_id": {
+          "name": "Behänge",
+          "description": "Zu steuernde Behänge. Leer: alle Behänge mit der Option „Befehl immer senden“."
+        }
+      }
+    },
     "set_scenario": {
       "name": "Szenario setzen",
       "description": "Setzt das aktive Szenario. Verwende die Szenario-IDs aus deiner Konfiguration.",

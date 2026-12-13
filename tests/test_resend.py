@@ -1,0 +1,213 @@
+"""Covers that do not report their real position (option always_send, service resend)."""
+# ruff: noqa: F811 -- fixtures imported from test_coordinator
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from custom_components.cover_automatic import api, services
+from custom_components.cover_automatic.models import CoverConfig, CoverStatus
+
+from .test_coordinator import MockState, coordinator, mock_hass, mock_storage  # noqa: F401
+
+E = "cover.salon"
+
+
+@pytest.fixture
+def cover(coordinator, mock_hass, mock_storage):
+    """Cover Home Assistant believes closed, with the option, in AUTO."""
+    raw = {"min_position_change": 5, "min_time_between_changes": 300, "last_position_change": None,
+           "inverted": False, "always_send": True}
+    mock_storage.covers = {E: CoverConfig(entity_id=E, name="Salon", always_send=True)}
+    mock_storage.get_cover_raw.side_effect = lambda e: raw
+    mock_storage.enabled = True
+    coordinator._cover_states[E] = CoverStatus.AUTO
+    coordinator.log_storage = MagicMock()
+    position = {"value": 0}
+    mock_hass.states.get.side_effect = lambda e: (
+        MockState("closed", {"current_position": position["value"]}) if e == E else None)
+    clock = {"now": 1000.0}
+
+    async def cycle(rule, target, **data):
+        """One apply cycle long after the previous one; commands sent by it."""
+        clock["now"] += 500
+        coordinator.data = {"covers": {E: {"target_position": target, "matching_rule_id": rule, **data}}}
+        mock_hass.services.async_call.reset_mock()
+        with patch("custom_components.cover_automatic.coordinator_common.time_mod") as time_mod:
+            time_mod.monotonic.side_effect = lambda: clock["now"]
+            await coordinator.async_apply_positions()
+        return [c.args[2]["position"] for c in mock_hass.services.async_call.call_args_list]
+
+    return SimpleNamespace(raw=raw, position=position, cycle=cycle)
+
+
+@pytest.mark.asyncio
+async def test_sent_once_per_rule_change(cover, coordinator) -> None:
+    assert await cover.cycle("soir", 0) == []  # first order seen: no move at startup
+    assert await cover.cycle("nuit", 0) == [0]
+    entry = coordinator.log_storage.add_entry.call_args.args
+    assert entry[3]["key"] == "position_resent" and entry[3]["to"] == 0
+    assert await cover.cycle("nuit", 0) == []  # never at every cycle
+    assert await cover.cycle("nuit", 0) == []
+
+
+@pytest.mark.asyncio
+async def test_off_by_default(cover) -> None:
+    cover.raw.pop("always_send")
+    assert await cover.cycle("soir", 0) == []
+    assert await cover.cycle("nuit", 0) == []
+    # Enabled later: does not move the cover by itself
+    cover.raw["always_send"] = True
+    assert await cover.cycle("nuit", 0) == []
+    assert await cover.cycle("soir", 0) == [0]
+
+
+@pytest.mark.asyncio
+async def test_small_change_is_sent(cover) -> None:
+    """The minimum change is measured from a position that may be wrong."""
+    cover.position["value"] = 3
+    await cover.cycle("soir", 5)
+    assert await cover.cycle("nuit", 5) == [5]
+
+
+@pytest.mark.asyncio
+async def test_sent_after_rules_stopped_driving(cover) -> None:
+    await cover.cycle("nuit", 0)
+    assert await cover.cycle(None, None) == []
+    assert await cover.cycle("nuit", 0) == [0]
+
+
+@pytest.mark.parametrize("status", [CoverStatus.PAUSED, CoverStatus.LOCKED, CoverStatus.WIND_PROTECTED,
+                                    CoverStatus.MANUAL])
+@pytest.mark.asyncio
+async def test_held_then_sent(cover, coordinator, status) -> None:
+    await cover.cycle("nuit", 0)
+    coordinator._cover_states[E] = status
+    assert await cover.cycle("nuit", 0) == []
+    coordinator._cover_states[E] = CoverStatus.AUTO
+    assert await cover.cycle("nuit", 0) == [0]
+    assert await cover.cycle("nuit", 0) == []
+
+
+@pytest.mark.asyncio
+async def test_short_episodes_between_two_cycles(cover, coordinator) -> None:
+    await cover.cycle("nuit", 0)
+    coordinator._post_protective_exit.add(E)  # window opened and closed again
+    assert await cover.cycle("nuit", 0) == [0]
+    coordinator._cover_states[E] = CoverStatus.PAUSED
+    with patch.object(coordinator, "_wind_applies", return_value=False):
+        coordinator.resume_cover(E)
+    assert await cover.cycle("nuit", 0) == [0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("before", [CoverStatus.AUTO, CoverStatus.LOCKED])
+async def test_vent_position_sent_once(cover, coordinator, mock_hass, before) -> None:
+    """The vent opens: its position is sent by the sensor handler only."""
+    cover.raw["vent_position"] = 30
+    await cover.cycle("nuit", 0)
+    coordinator._cover_states[E] = before
+    await cover.cycle("nuit", 0)
+    coordinator._enter_venting(E, cover.raw, "vent open")
+    assert mock_hass.services.async_call.call_args.args[2]["position"] == 30
+    coordinator._last_command_time[E] = 0.0  # real clock there, test clock in cycle()
+    cover.position["value"] = 30
+    assert await cover.cycle("nuit", 0) == []
+    assert await cover.cycle("matin", 0) == [30]  # rule change while venting
+    assert await cover.cycle("jour", 100) == [100]
+
+
+@pytest.mark.asyncio
+async def test_unknown_window_still_blocks(cover, coordinator) -> None:
+    """Believed closed, the cover may be open: not closed on a window maybe open."""
+    cover.raw.update(lock_sensor="binary_sensor.fenetre", lock_position=100)
+    await cover.cycle("soir", 0)
+    with patch.object(coordinator, "_is_sensor_unknown", return_value=True):
+        assert await cover.cycle("nuit", 0) == []
+    assert await cover.cycle("nuit", 0) == [0]  # sent once the sensor is back
+
+
+@pytest.mark.asyncio
+async def test_inverted_cover(cover, coordinator) -> None:
+    cover.raw["inverted"] = True
+    cover.position["value"] = 100
+    await cover.cycle("soir", 0)
+    assert await cover.cycle("nuit", 0) == [100]
+
+
+@pytest.mark.asyncio
+async def test_rule_rename_is_no_change(cover, coordinator) -> None:
+    await cover.cycle("nuit", 0)
+    coordinator.rename_rule_references("nuit", "nuit_2")
+    assert await cover.cycle("nuit_2", 0) == []
+
+
+@pytest.mark.asyncio
+async def test_resend_on_request(cover, coordinator) -> None:
+    """On request, also without the option; once."""
+    cover.raw["always_send"] = False
+    await cover.cycle("nuit", 0)
+    assert coordinator.resend([E, "cover.inconnu"]) == {"resent": [E], "refused": []}
+    assert await cover.cycle("nuit", 0) == [0]
+    assert await cover.cycle("nuit", 0) == []
+
+
+@pytest.mark.asyncio
+async def test_resend_refused_and_default_targets(cover, coordinator, mock_storage) -> None:
+    await cover.cycle("nuit", 0)
+    coordinator._cover_states[E] = CoverStatus.PAUSED
+    assert coordinator.resend() == {"resent": [], "refused": [E]}
+    # A request still waiting when the cover is paused is dropped
+    coordinator._cover_states[E] = CoverStatus.AUTO
+    coordinator.resend()
+    coordinator._cover_states[E] = CoverStatus.PAUSED
+    await cover.cycle("nuit", 0)
+    assert not coordinator._resend_requested
+    coordinator._cover_states[E] = CoverStatus.AUTO
+    mock_storage.covers[E].always_send = False
+    assert coordinator.resend() == {"resent": [], "refused": []}
+
+
+@pytest.mark.asyncio
+async def test_request_never_sent_later(cover, coordinator, mock_hass) -> None:
+    """Cover unavailable or window state unknown: the request is refused or dropped."""
+    cover.raw.update(always_send=False, lock_sensor="binary_sensor.fenetre", lock_position=100)
+    await cover.cycle("nuit", 0)
+    ready = mock_hass.states.get.side_effect
+    mock_hass.states.get.side_effect = lambda e: MockState("unavailable")
+    assert coordinator.resend([E]) == {"resent": [], "refused": [E]}
+    mock_hass.states.get.side_effect = ready
+    with patch.object(coordinator, "_is_sensor_unknown", return_value=False):
+        coordinator.resend([E])
+        mock_hass.states.get.side_effect = lambda e: MockState("unavailable")
+        assert await cover.cycle("nuit", 0) == []
+        mock_hass.states.get.side_effect = ready
+        assert await cover.cycle("nuit", 0) == []
+    coordinator.resend([E])
+    with patch.object(coordinator, "_is_sensor_unknown", return_value=True):
+        assert await cover.cycle("nuit", 0) == []
+    with patch.object(coordinator, "_is_sensor_unknown", return_value=False):
+        assert await cover.cycle("nuit", 0) == []
+
+
+def test_model_round_trip() -> None:
+    assert CoverConfig.from_dict({"entity_id": E, "name": "S"}).always_send is False
+    assert CoverConfig.from_dict({"entity_id": E, "name": "S", "always_send": True}).to_dict()["always_send"] is True
+
+
+@pytest.mark.asyncio
+async def test_ws_and_service() -> None:
+    coordinator = MagicMock()
+    coordinator.resend.return_value = {"resent": [E], "refused": []}
+    coordinator.async_request_refresh = AsyncMock()
+    conn = MagicMock()
+    with patch.object(api, "_build_config_response", return_value={}):
+        await api.ws_cover_resend(MagicMock(), conn, {"id": 1, "entity_id": E}, MagicMock(), coordinator)
+    coordinator.resend.assert_called_once_with([E])
+    assert conn.send_result.call_args.args[1]["resend"]["resent"] == [E]
+    with patch.object(services, "_get_entries", return_value={"e": SimpleNamespace(coordinator=coordinator)}):
+        await services._handle_resend(MagicMock(), SimpleNamespace(data={}))
+    coordinator.resend.assert_called_with(None)
+    assert coordinator.async_request_refresh.await_count == 2

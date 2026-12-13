@@ -481,6 +481,13 @@ export const SlideCoverMixin = (Base) => class extends Base {
         </div>`;
         s += this._renderToggle("cover_wind_protection", cover.wind_protection !== false, "cover-toggle", cover.entity_id, "wind_protection", "cover_wind_protection_hint");
         s += this._renderToggle("cover_reload_on_no_move", !!cover.reload_on_no_move, "cover-toggle", cover.entity_id, "reload_on_no_move", "cover_reload_on_no_move_hint");
+        s += this._renderToggle("cover_always_send", !!cover.always_send, "cover-toggle", cover.entity_id, "always_send", "cover_always_send_hint");
+        // Home Assistant knows the position is only assumed: suggest the option
+        const assumed = this._hass?.states?.[cover.entity_id]?.attributes?.assumed_state === true;
+        s += `<div class="form-group">
+          ${assumed && !cover.always_send ? `<div class="ha-help mb-12">${this._esc(this._t("cover_always_send_assumed"))}</div>` : ""}
+          <button type="button" class="btn btn-secondary btn-sm" data-action="cover-resend" data-id="${cid}">${this._esc(this._t("cover_resend"))}</button>
+        </div>`;
         return `<div class="sep-list">${s}</div>`;
       }, sum.automation);
 

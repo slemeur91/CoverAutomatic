@@ -330,7 +330,7 @@ class TestApiSetup:
         ) as mock_ws:
             mock_ws.BASE_COMMAND_MESSAGE_SCHEMA = real_ws.BASE_COMMAND_MESSAGE_SCHEMA
             async_setup_api(hass, storage, coordinator)
-            assert mock_ws.async_register_command.call_count == 25  # 21 + subscribe + condition/validate + rule/duplicate + cover/rearm
+            assert mock_ws.async_register_command.call_count == 26  # 21 + subscribe + condition/validate + rule/duplicate + cover/rearm + cover/resend
 
     def test_command_names_registered(self) -> None:
         hass = _make_hass()
@@ -352,7 +352,7 @@ class TestApiSetup:
             mock_ws.async_register_command.side_effect = capture_register
             async_setup_api(hass, storage, coordinator)
 
-        assert len(registered_schemas) == 25  # 21 + subscribe + condition/validate + rule/duplicate + cover/rearm
+        assert len(registered_schemas) == 26  # 21 + subscribe + condition/validate + rule/duplicate + cover/rearm + cover/resend
 
 
 # ---------------------------------------------------------------------------

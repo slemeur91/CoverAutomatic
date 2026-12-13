@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.0] - 2026-12-13
+
+### Added
+
+- Covers that do not report their real position (Home Assistant keeps showing the last position it asked for after a move with the remote): new cover option "Always send the command (real position unknown)", off by default. The position is sent even if the cover seems to be in place, once at each change of winning rule or target, and when the automation takes the cover back (end of a pause, window lock, venting or wind protection). Never at every cycle: a move with the remote is kept until the next change. A Home Assistant restart or enabling the option does not move the covers. The minimum change and the minimum time between moves do not hold back these commands; pauses, window lock, wind protection and command stagger still apply. The option is suggested in the cover sheet when Home Assistant reports an assumed state.
+- Service `cover_automatic.resend` and button "Send the position again now" in the cover sheet: send the position of the rule again on request, for any cover (service without `entity_id`: every cover with the option). Ignored for a cover no rule drives at that moment or that is unavailable; a request is never kept to be sent later.
+- Activity log and logbook: a command sent to a cover that seemed to be in place is shown as sent again.
+
 ## [2.7.1] - 2026-12-11
 
 ### Changed

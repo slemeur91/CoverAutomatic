@@ -185,6 +185,16 @@
         }
       }
     },
+    "resend": {
+      "name": "Renvoyer la position",
+      "description": "Renvoie la position demandée par la règle, même si les volets semblent déjà en place. Ignoré pour un volet en pause, en manuel, verrouillé par une fenêtre ou en protection vent, ou sans règle remplie.",
+      "fields": {
+        "entity_id": {
+          "name": "Volets",
+          "description": "Volets à commander. Vide : tous les volets avec l'option « Toujours envoyer la commande »."
+        }
+      }
+    },
     "set_scenario": {
       "name": "Choisir le scénario",
       "description": "Définit le scénario actif. Utilisez les identifiants de scénario de votre configuration.",

@@ -558,6 +558,9 @@ class CoverConfig:
     # Cover ignoring a command (no move, no state change): reload its
     # integration once, then command it again
     reload_on_no_move: bool = False
+    # Real position not reported: send the position at each change of rule or
+    # end of a pause / protection, even if the cover seems to be in place
+    always_send: bool = False
     # Wind protection applies to this cover (False: it ignores the wind)
     wind_protection: bool = True
     # Room occupancy (condition "room occupied"): entity and the states that
@@ -603,6 +606,7 @@ class CoverConfig:
             "pause_resume_on_match": self.pause_resume_on_match,
             "lock_hold_position": self.lock_hold_position,
             "reload_on_no_move": self.reload_on_no_move,
+            "always_send": self.always_send,
             "wind_protection": self.wind_protection,
             "occupancy_sensor": self.occupancy_sensor,
             "occupancy_states": self.occupancy_states,
@@ -661,6 +665,7 @@ class CoverConfig:
             pause_resume_on_match=_opt_bool(data.get("pause_resume_on_match")),
             lock_hold_position=_to_bool(data.get("lock_hold_position"), False),
             reload_on_no_move=_to_bool(data.get("reload_on_no_move"), False),
+            always_send=_to_bool(data.get("always_send"), False),
             wind_protection=_to_bool(data.get("wind_protection"), True),
             occupancy_sensor=_entity_id(data.get("occupancy_sensor")),
             occupancy_states=(str(data["occupancy_states"]).strip() or None)

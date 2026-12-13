@@ -214,6 +214,17 @@
    "_slideHtml"
   ]
  },
+ "cover-sheet-renamed|cover-resend|click": {
+  "calls": [
+   "_onCoverResend",
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_slideClick"
+  ]
+ },
  "cover-sheet-renamed|cover-resume|click": {
   "calls": [
    "_onCoverResume"
@@ -502,6 +513,17 @@
    "_renamingCover",
    "_slideClick",
    "_slideHtml"
+  ]
+ },
+ "cover-sheet|cover-resend|click": {
+  "calls": [
+   "_onCoverResend",
+   "_slideElKey"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_slideClick"
   ]
  },
  "cover-sheet|cover-resume|click": {

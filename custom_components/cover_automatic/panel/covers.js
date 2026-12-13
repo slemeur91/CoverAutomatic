@@ -538,6 +538,17 @@ export const CoversMixin = (Base) => class extends Base {
     } catch (e) { console.error(e); this._showError(e); }
   }
 
+  // Send the position of the cover's rule again, even if it seems in place.
+  // Refused when no rule drives the cover now (paused, manual, locked...).
+  async _onCoverResend(entityId) {
+    try {
+      const result = await this._ws("cover_automatic/cover/resend", { entity_id: entityId });
+      this._updateConfigFromResult(result);
+      const sent = ((result && result.resend && result.resend.resent) || []).length > 0;
+      this._showToast(this._t(sent ? "cover_resend_done" : "cover_resend_refused"), !sent);
+    } catch (e) { console.error(e); this._showError(e); }
+  }
+
   // Re-arm covers held by a safety rule (null = every held cover). Covers
   // whose rule still matches are refused by the backend: say so.
   async _onCoverRearm(entityIds) {

@@ -135,6 +135,9 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   jamais après un contre-ordre manuel.
 - **Rechargement de l'intégration** (option par volet) : pour les intégrations qui n'exécutent plus les commandes sans
   signaler d'erreur, l'intégration est rechargée une seule fois pour tous ses volets, puis les commandes sont renvoyées.
+- **Toujours envoyer la commande** (option par volet) : pour les volets qui n'indiquent pas leur position réelle, par
+  exemple après une manœuvre à la télécommande, la position est envoyée à chaque changement de règle et à la fin d'une
+  pause ou d'une protection, même si le volet semble déjà en place. Service `resend` et bouton pour le faire à la demande.
 - **Protection vent par volet** : chaque volet peut être exclu de la protection vent (par exemple, seuls les stores
   d'une pergola restent protégés).
 - **Règle en attente** : un volet en manuel, en pause, verrouillé ou en protection vent affiche en gris, avec une icône
@@ -510,6 +513,7 @@ show_header: true
 | `cover_automatic.resume` | Reprend l'automatisation d'un volet (équivalent de la croix dans le panneau) |
 | `cover_automatic.pause_all` | Met en pause tous les volets |
 | `cover_automatic.resume_all` | Reprend tous les volets |
+| `cover_automatic.resend` | Renvoie la position de la règle, même si le volet semble déjà en place |
 | `cover_automatic.set_scenario` | Choisit le scénario actif |
 | `cover_automatic.export_config` | Exporte la configuration dans un fichier YAML |
 | `cover_automatic.import_config` | Importe la configuration depuis un fichier YAML |
@@ -612,13 +616,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.7.1
+2.8.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.7.1 (2026-12-11), basée sur la version d'origine
+Dernière version : v2.8.0 (2026-12-13), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

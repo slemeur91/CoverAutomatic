@@ -307,6 +307,8 @@ class ContactsMixin:
         inverted = cover_raw.get("inverted", False)
         actual = (100 - vent_pos) if inverted else vent_pos
         self._last_positions[entity_id] = self._effective_position(entity_id, actual)
+        # The apply cycle does not send it a second time (see _must_send)
+        self._runtime_dict("_vent_sent")[entity_id] = self._last_positions[entity_id]
         self._last_command_time[entity_id] = common.time_mod.monotonic()
         self._pending_settle.add(entity_id)
         self.hass.async_create_task(self._position_call(entity_id, actual))

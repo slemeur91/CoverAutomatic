@@ -59,11 +59,11 @@ class TrackingMixin:
             if self._paused_at:
                 for entity_id in set(self._paused_at) - current_covers:
                     self._paused_at.pop(entity_id, None)
-            for name in ("_pause_manual", "_position_changed_at", "_safety_latched"):
+            for name in ("_pause_manual", "_position_changed_at", "_safety_latched", "_applied_orders", "_vent_sent"):
                 mapping = self._runtime_dict(name)
                 for entity_id in set(mapping) - current_covers:
                     mapping.pop(entity_id, None)
-            for name in ("_moved_since_command", "_lock_sensor_missing", "_move_blocked_logged"):
+            for name in ("_moved_since_command", "_lock_sensor_missing", "_move_blocked_logged", "_resend_requested"):
                 entries = self._runtime_set(name)
                 entries -= set(entries) - current_covers
             # Per-entity sets: drop orphaned entity ids as well

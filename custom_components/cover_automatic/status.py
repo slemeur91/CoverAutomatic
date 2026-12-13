@@ -149,6 +149,8 @@ class StatusMixin:
                 _LOGGER.debug("[%s] Resumed: %s -> %s", entity_id, prev.value, target.value)
                 self._log(LOG_EVENT_STATUS, entity_id, f"{prev.value} -> {target.value}",
                           {"key": "status_change", "from": prev.value, "to": target.value})
+            # The automation takes the cover back (see ResendMixin)
+            self._release_order(entity_id)
             # Sync expected position to current to prevent immediate re-pause
             self._update_last_position_from_state(entity_id)
             if self.data is not None:
