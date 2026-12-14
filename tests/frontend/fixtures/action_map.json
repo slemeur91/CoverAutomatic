@@ -334,6 +334,14 @@
   "events": [],
   "state": []
  },
+ "cover-sheet-renamed|covers-resend-all|click": {
+  "calls": [
+   "_onCoverResend"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
  "cover-sheet-renamed|goto-rule|click": {
   "calls": [
    "_render",
@@ -635,6 +643,14 @@
   "events": [],
   "state": []
  },
+ "cover-sheet|covers-resend-all|click": {
+  "calls": [
+   "_onCoverResend"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
  "cover-sheet|goto-rule|click": {
   "calls": [
    "_render",
@@ -764,6 +780,14 @@
   "events": [],
   "state": []
  },
+ "covers-latched|covers-resend-all|click": {
+  "calls": [
+   "_onCoverResend"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
  "covers-latched|goto-rule|click": {
   "calls": [
    "_render",
@@ -852,6 +876,14 @@
  "covers|covers-rearm-all|click": {
   "calls": [
    "_onCoverRearm"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "covers|covers-resend-all|click": {
+  "calls": [
+   "_onCoverResend"
   ],
   "dom": false,
   "events": [],

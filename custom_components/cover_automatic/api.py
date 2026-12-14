@@ -1088,8 +1088,12 @@ async def ws_cover_resend(
     storage: CoverAutomaticStorage,
     coordinator: CoverAutomaticCoordinator,
 ) -> None:
-    """Handle cover_automatic/cover/resend (send the rule's position again)."""
-    result = coordinator.resend([msg["entity_id"]])
+    """Handle cover_automatic/cover/resend (send the rule's position again).
+
+    Without entity_id: every cover with the option always_send.
+    """
+    entity_id = msg.get("entity_id")
+    result = coordinator.resend([entity_id] if entity_id else None)
     if result["resent"]:
         await coordinator.async_request_refresh()
     response = _build_config_response(storage, hass, coordinator)
@@ -1445,7 +1449,7 @@ def async_setup_api(
             f"{DOMAIN}/cover/resend",
             ws_cover_resend,
             {
-                vol.Required("entity_id"): str,
+                vol.Optional("entity_id"): str,
             },
         ),
         (

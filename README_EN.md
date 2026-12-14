@@ -136,7 +136,8 @@ V2 gathers all changes made since the original version 1.61.1.
   error, the integration is reloaded once for all its covers, then the commands are sent again.
 - **Always send the command** (per-cover option): for covers that do not report their real position, for example
   after a move with the remote, the position is sent at each change of rule and at the end of a pause or protection,
-  even if the cover seems to be in place. `resend` service and button to do it on request.
+  even if the cover seems to be in place. The Open and Close buttons stay
+  usable. `resend` service and buttons to send the positions again on request.
 - **Wind protection per cover**: each cover can be excluded from the wind protection (e.g. only the awnings of a
   pergola stay protected).
 - **Pending rule**: a cover in manual mode, paused, window locked or wind protected shows, greyed with a pause
@@ -612,13 +613,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.8.0
+2.8.1
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.8.0 (2026-12-13), based on the original version
+Latest version: v2.8.1 (2026-12-14), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

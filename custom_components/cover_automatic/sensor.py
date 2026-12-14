@@ -197,6 +197,8 @@ class CoverAutomaticStatusSensor(_CoverSensorBase):
             "auto_enabled": cover.auto_enabled if cover else False,
             "auto_switch": switch_id,
             "inverted": cover.inverted if cover else False,
+            # Real position unknown: the card keeps open / close usable
+            "always_send": cover.always_send if cover else False,
             "position": self.coordinator.get_logical_position(self._cover_entity_id),
             "target_position": live.get("target_position"),
             "rule": live.get("rule_name"),

@@ -296,6 +296,9 @@ export const PANEL_STYLES = `
   .cmd-btn:hover:not(:disabled) { border-color: var(--primary-color); color: var(--primary-color); }
   .cmd-btn:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .cmd-btn:disabled { opacity: .35; cursor: default; }
+  /* Already asked, real position unknown: greyed but usable */
+  .cmd-btn.dim { opacity: .5; }
+  .cmd-btn.dim:hover, .cmd-btn.dim:focus-visible { opacity: 1; }
   /* Inline rule link inside cover table -- jumps to Rules tab and highlights the rule */
   .data-table .rule-link {
     color: var(--ca-action);
@@ -433,7 +436,9 @@ export const PANEL_STYLES = `
   .btn.btn-rearm:disabled { opacity: .45; cursor: not-allowed; }
   .btn-rearm[hidden] { display: none; }
   .form-group[hidden] { display: none; }
-  .covers-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .covers-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn-resend-all { margin-left: auto; }
+  .btn-resend-all[hidden] { display: none; }
   .rule-rearm-inline { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
   .rule-rearm-inline[hidden] { display: none; }
   .rule-rearm-inline label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

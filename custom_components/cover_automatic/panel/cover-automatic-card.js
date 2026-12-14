@@ -44,6 +44,7 @@
       cmd_open: "Open",
       cmd_stop: "Stop",
       cmd_close: "Close",
+      cmd_again: "{cmd}: already requested, click to send again",
       desc: "Covers managed by CoverAutomatic: position, active rule and status.",
       scenario: "Scenario",
       master: "Automation",
@@ -85,6 +86,7 @@
       cmd_open: "Öffnen",
       cmd_stop: "Stopp",
       cmd_close: "Schließen",
+      cmd_again: "{cmd}: bereits angefordert, klicken zum erneuten Senden",
       desc: "Von CoverAutomatic gesteuerte Rollläden: Position, aktive Regel und Status.",
       scenario: "Szenario",
       master: "Automatik",
@@ -126,6 +128,7 @@
       cmd_open: "Ouvrir",
       cmd_stop: "Arrêter",
       cmd_close: "Fermer",
+      cmd_again: "{cmd} : déjà demandé, cliquer pour renvoyer",
       desc: "Volets gérés par CoverAutomatic : position, règle active et statut.",
       scenario: "Scénario",
       master: "Automatisation",
@@ -231,12 +234,14 @@
   // the commands the cover supports (supported_features bits), open disabled
   // when fully open or opening, close when fully closed or closing. They act
   // on the device itself (an inverted cover's displayed position is ignored).
+  // always: the cover does not report its real position (option always_send),
+  // the button is only dimmed and still sends the command.
   const COVER_COMMANDS = [
     { service: "open_cover", feature: 1, icon: "mdi:arrow-up", label: "cmd_open" },
     { service: "stop_cover", feature: 8, icon: "mdi:stop", label: "cmd_stop" },
     { service: "close_cover", feature: 2, icon: "mdi:arrow-down", label: "cmd_close" },
   ];
-  function coverCommands(cover) {
+  function coverCommands(cover, always) {
     const attrs = (cover && cover.attributes) || {};
     const state = cover ? cover.state : "unavailable";
     const off = state === "unavailable";
@@ -251,7 +256,10 @@
     };
     return COVER_COMMANDS
       .filter((c) => features == null || (Number(features) & c.feature))
-      .map((c) => ({ ...c, disabled: disabled[c.service] }));
+      .map((c) => {
+        const dim = !off && always && disabled[c.service];
+        return { ...c, dim, disabled: disabled[c.service] && !dim };
+      });
   }
 
   class CoverAutomaticCard extends HTMLElement {
@@ -658,9 +666,9 @@
     // Open / stop / close buttons of a cover (see coverCommands)
     _commands(r, name) {
       const hass = this._hass;
-      const buttons = coverCommands(r.cover).map((c) => {
-        const label = t(hass, c.label);
-        return `<button class="cmd" data-cmd="${c.service}" data-id="${esc(r.id)}" title="${esc(label)}" aria-label="${esc(`${label} – ${name}`)}"${c.disabled ? " disabled" : ""}><ha-icon icon="${c.icon}"></ha-icon></button>`;
+      const buttons = coverCommands(r.cover, r.status.attributes.always_send === true).map((c) => {
+        const label = c.dim ? t(hass, "cmd_again").replace("{cmd}", t(hass, c.label)) : t(hass, c.label);
+        return `<button class="cmd${c.dim ? " dim" : ""}" data-cmd="${c.service}" data-id="${esc(r.id)}" title="${esc(label)}" aria-label="${esc(`${label} – ${name}`)}"${c.disabled ? " disabled" : ""}><ha-icon icon="${c.icon}"></ha-icon></button>`;
       }).join("");
       return buttons ? `<div class="cmds">${buttons}</div>` : "";
     }
@@ -821,6 +829,8 @@
       background: var(--secondary-background-color, rgba(127,127,127,.15)); color: var(--primary-text-color); }
     .cmd ha-icon { --mdc-icon-size: 16px; }
     .cmd:disabled { opacity: .35; cursor: default; }
+    .cmd.dim { opacity: .5; }
+    .cmd.dim:hover, .cmd.dim:focus-visible { opacity: 1; }
     .cmd:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
     .controls { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
     .resume { all: unset; cursor: pointer; color: var(--primary-color); display: flex; }

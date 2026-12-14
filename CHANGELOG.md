@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.1] - 2026-12-14
+
+### Added
+
+- Covers list: button "Send positions again (n)" at the right end of the toolbar, for every cover with the option "Always send the command" (hidden when there is none). The "Re-arm all" button is now next to "Add covers".
+
+### Changed
+
+- Covers with the option "Always send the command": in the panel and on the card, the Open or Close button already requested stays greyed but can be clicked, so the command can be sent even if Home Assistant believes the cover is already there. Other covers are unchanged.
+
+### Fixed
+
+- Covers with the option "Always send the command": 100 % and 0 % are sent with the open and close commands (rules, window lock, venting, wind protection, resend). Some integrations ignore a position they believe already reached, so the cover did not move. Other positions still use the position command.
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

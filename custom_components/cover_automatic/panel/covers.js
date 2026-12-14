@@ -167,6 +167,18 @@ export const CoversMixin = (Base) => class extends Base {
     });
   }
 
+  // "Send positions again (n)" at the right end of the toolbar, hidden while
+  // no cover has the option always_send
+  _resendAllHtml() {
+    const n = this._alwaysSendCount();
+    return `<button class="btn btn-sm btn-resend-all" data-action="covers-resend-all" data-resend-all${n ? "" : " hidden"}`
+      + ` title="${this._esc(this._t("cover_resend_all_title"))}">${this._esc(this._t("cover_resend_all").replace("{n}", n))}</button>`;
+  }
+
+  _alwaysSendCount() {
+    return Object.values((this._config && this._config.covers) || {}).filter(c => c.always_send).length;
+  }
+
   // "Re-arm all (n)" next to "Add covers", hidden while no cover is held
   _rearmAllHtml() {
     const live = (this._config && this._config.live_covers) || {};
@@ -256,7 +268,7 @@ export const CoversMixin = (Base) => class extends Base {
         html += `<div class="form-row mt-8"><button class="btn btn-primary" data-action="cover-add">${this._t("add")}</button></div>`;
         html += '</div></div>';
       } else {
-        html += `<div class="mb-12 covers-toolbar"><button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>${this._rearmAllHtml()}</div>`;
+        html += `<div class="mb-12 covers-toolbar"><button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>${this._rearmAllHtml()}${this._resendAllHtml()}</div>`;
       }
     }
 
@@ -358,6 +370,12 @@ export const CoversMixin = (Base) => class extends Base {
     if (!root || !this._config) return;
     const rearmAll = root.querySelector("[data-rearm-all]");
     if (rearmAll) rearmAll.outerHTML = this._rearmAllHtml();
+    const resendAll = root.querySelector("[data-resend-all]");
+    if (resendAll) {
+      const n = this._alwaysSendCount();
+      resendAll.hidden = !n;
+      resendAll.textContent = this._t("cover_resend_all").replace("{n}", n);
+    }
     const covers = this._config.covers || {};
     const liveCvrs = this._config.live_covers || {};
     for (const eid of Object.keys(covers)) {
@@ -442,6 +460,8 @@ export const CoversMixin = (Base) => class extends Base {
   // Open / stop / close buttons of the covers table, like the Home Assistant
   // tile: only the supported commands, open disabled when fully open or
   // opening, close when fully closed or closing. They act on the device itself.
+  // Cover not reporting its real position (option always_send): the button
+  // is only dimmed, it still sends the command.
   _coverCmdButtons(entityId, haState) {
     const attrs = (haState && haState.attributes) || {};
     const state = haState ? haState.state : "unavailable";
@@ -461,10 +481,12 @@ export const CoversMixin = (Base) => class extends Base {
     ].filter((c) => features == null || (Number(features) & c.feature));
     if (!commands.length) return "";
     const name = this._getCoverName(entityId);
+    const always = !off && !!((this._config?.covers || {})[entityId] || {}).always_send;
     return '<span class="cmd-group">' + commands.map((c) => {
-      const label = this._t(c.label);
-      return `<button type="button" class="cmd-btn" data-action="cover-command" data-id="${this._esc(entityId)}" data-cmd="${c.cmd}"`
-        + ` title="${this._esc(label)}" aria-label="${this._esc(label + " – " + name)}"${c.disabled ? " disabled" : ""}>`
+      const dim = c.disabled && always;
+      const label = dim ? this._t("cover_cmd_again").replace("{cmd}", this._t(c.label)) : this._t(c.label);
+      return `<button type="button" class="cmd-btn${dim ? " dim" : ""}" data-action="cover-command" data-id="${this._esc(entityId)}" data-cmd="${c.cmd}"`
+        + ` title="${this._esc(label)}" aria-label="${this._esc(label + " – " + name)}"${c.disabled && !dim ? " disabled" : ""}>`
         + `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.icon}</svg></button>`;
     }).join("") + "</span>";
   }
@@ -538,14 +560,19 @@ export const CoversMixin = (Base) => class extends Base {
     } catch (e) { console.error(e); this._showError(e); }
   }
 
-  // Send the position of the cover's rule again, even if it seems in place.
-  // Refused when no rule drives the cover now (paused, manual, locked...).
+  // Send the position of the cover's rule again, even if it seems in place
+  // (null = every cover with the option always_send). Refused when no rule
+  // drives the cover now (paused, manual, locked...).
   async _onCoverResend(entityId) {
     try {
-      const result = await this._ws("cover_automatic/cover/resend", { entity_id: entityId });
+      const result = await this._ws("cover_automatic/cover/resend", entityId ? { entity_id: entityId } : {});
       this._updateConfigFromResult(result);
-      const sent = ((result && result.resend && result.resend.resent) || []).length > 0;
-      this._showToast(this._t(sent ? "cover_resend_done" : "cover_resend_refused"), !sent);
+      const { resent = [], refused = [] } = (result && result.resend) || {};
+      const text = entityId
+        ? this._t(resent.length ? "cover_resend_done" : "cover_resend_refused")
+        : this._t(refused.length ? "cover_resend_all_partial" : "cover_resend_all_done")
+          .replace("{n}", resent.length).replace("{refused}", refused.length);
+      this._showToast(text, !resent.length);
     } catch (e) { console.error(e); this._showError(e); }
   }
 

@@ -21,6 +21,8 @@ TILT_COMMAND_DELAY: Final = 1.5  # seconds between position and tilt command
 TILT_FEATURE_FLAG: Final = CoverEntityFeature.SET_TILT_POSITION
 # Covers lacking this feature only support open/close commands
 SET_POSITION_FEATURE_FLAG: Final = CoverEntityFeature.SET_POSITION
+OPEN_FEATURE_FLAG: Final = CoverEntityFeature.OPEN
+CLOSE_FEATURE_FLAG: Final = CoverEntityFeature.CLOSE
 
 # Binary sensor on-states for contact sensors
 BINARY_SENSOR_ON_STATES: Final = frozenset({"on", "open", "true", "1"})

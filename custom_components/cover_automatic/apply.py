@@ -10,7 +10,9 @@ from typing import Any
 from . import coordinator_common as common
 from . import i18n
 from .const import (
+    CLOSE_FEATURE_FLAG,
     LOG_EVENT_POSITION,
+    OPEN_FEATURE_FLAG,
     SET_POSITION_FEATURE_FLAG,
     TILT_COMMAND_DELAY,
     TILT_FEATURE_FLAG,
@@ -73,10 +75,27 @@ class ApplyMixin:
             return position
         return 100 if position >= 50 else 0
 
+    def _end_stop_by_command(self, entity_id: str, position: int) -> bool:
+        """Whether open_cover / close_cover replaces a raw 100 % / 0 % position.
+
+        For covers with the option always_send: some integrations ignore
+        set_cover_position when they believe the cover is already there, but
+        always execute open and close.
+        """
+        feature = {0: CLOSE_FEATURE_FLAG, 100: OPEN_FEATURE_FLAG}.get(position)
+        if feature is None or not (self.storage.get_cover_raw(entity_id) or {}).get("always_send"):
+            return False
+        state = self.hass.states.get(entity_id)
+        features = state.attributes.get("supported_features") if state is not None else None
+        # Without the attribute, open and close are assumed (base cover commands)
+        return not isinstance(features, int) or bool(features & feature)
+
     def _position_call(self, entity_id: str, position: int) -> Any:
         """Service call moving a cover to a raw position (awaitable).
 
-        Open/close-only covers are opened from 50 % up, closed below.
+        Open/close-only covers are opened from 50 % up, closed below. Covers
+        that do not report their real position are opened / closed for 100 % /
+        0 % (see _end_stop_by_command).
         """
         if self._ha_stopping:
             _LOGGER.debug("[%s] Home Assistant stopping: command to %d%% dropped", entity_id, position)
@@ -85,7 +104,7 @@ class ApplyMixin:
         # first position the cover reports after it (see _record_motion)
         self._runtime_dict("_command_sent_at")[entity_id] = common.time_mod.monotonic()
         self._runtime_dict("_first_report").pop(entity_id, None)
-        if self._supports_set_position(entity_id):
+        if self._supports_set_position(entity_id) and not self._end_stop_by_command(entity_id, position):
             return self.hass.services.async_call(
                 "cover", "set_cover_position",
                 {"entity_id": entity_id, "position": position},

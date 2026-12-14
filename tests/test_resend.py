@@ -15,6 +15,11 @@ from .test_coordinator import MockState, coordinator, mock_hass, mock_storage  #
 E = "cover.salon"
 
 
+def _position(call):
+    """Raw position asked by a service call (option on: end stops by open / close)."""
+    return {"open_cover": 100, "close_cover": 0}.get(call.args[1], call.args[2].get("position"))
+
+
 @pytest.fixture
 def cover(coordinator, mock_hass, mock_storage):
     """Cover Home Assistant believes closed, with the option, in AUTO."""
@@ -38,7 +43,7 @@ def cover(coordinator, mock_hass, mock_storage):
         with patch("custom_components.cover_automatic.coordinator_common.time_mod") as time_mod:
             time_mod.monotonic.side_effect = lambda: clock["now"]
             await coordinator.async_apply_positions()
-        return [c.args[2]["position"] for c in mock_hass.services.async_call.call_args_list]
+        return [_position(c) for c in mock_hass.services.async_call.call_args_list]
 
     return SimpleNamespace(raw=raw, position=position, cycle=cycle)
 
@@ -170,6 +175,27 @@ async def test_resend_refused_and_default_targets(cover, coordinator, mock_stora
     assert coordinator.resend() == {"resent": [], "refused": []}
 
 
+@pytest.mark.parametrize(("option", "features", "position", "service"), [
+    (True, 15, 0, "close_cover"),
+    (True, 15, 100, "open_cover"),
+    (True, None, 0, "close_cover"),
+    (True, 15, 50, "set_cover_position"),
+    (True, 4, 0, "set_cover_position"),  # no open / close command
+    (False, 15, 0, "set_cover_position"),
+    (False, 3, 0, "close_cover"),  # open / close only
+])
+def test_end_stops_by_open_close(cover, coordinator, mock_hass, option, features, position, service) -> None:
+    """Integrations may ignore a position they believe reached, not open / close."""
+    cover.raw["always_send"] = option
+    attributes = {"current_position": 0} | ({} if features is None else {"supported_features": features})
+    mock_hass.states.get.side_effect = lambda e: MockState("closed", attributes)
+    mock_hass.services.async_call = MagicMock()
+    coordinator._position_call(E, position)
+    domain, called, data = mock_hass.services.async_call.call_args.args
+    assert (domain, called) == ("cover", service)
+    assert data.get("position") == (position if service == "set_cover_position" else None)
+
+
 @pytest.mark.asyncio
 async def test_request_never_sent_later(cover, coordinator, mock_hass) -> None:
     """Cover unavailable or window state unknown: the request is refused or dropped."""
@@ -192,6 +218,20 @@ async def test_request_never_sent_later(cover, coordinator, mock_hass) -> None:
         assert await cover.cycle("nuit", 0) == []
 
 
+@pytest.mark.parametrize("option", [True, False])
+def test_option_given_to_the_card(option) -> None:
+    from custom_components.cover_automatic.sensor import CoverAutomaticStatusSensor
+
+    coordinator = MagicMock()
+    coordinator.storage.covers = {E: CoverConfig(entity_id=E, name="S", always_send=option)}
+    coordinator.get_cover_live.return_value = {}
+    coordinator.get_live_facade_data.return_value = {}
+    coordinator.storage.get_cover_raw.return_value = {}
+    sensor = CoverAutomaticStatusSensor.__new__(CoverAutomaticStatusSensor)
+    sensor.coordinator, sensor._cover_entity_id, sensor.hass = coordinator, E, None
+    assert sensor.extra_state_attributes["always_send"] is option
+
+
 def test_model_round_trip() -> None:
     assert CoverConfig.from_dict({"entity_id": E, "name": "S"}).always_send is False
     assert CoverConfig.from_dict({"entity_id": E, "name": "S", "always_send": True}).to_dict()["always_send"] is True
@@ -207,7 +247,10 @@ async def test_ws_and_service() -> None:
         await api.ws_cover_resend(MagicMock(), conn, {"id": 1, "entity_id": E}, MagicMock(), coordinator)
     coordinator.resend.assert_called_once_with([E])
     assert conn.send_result.call_args.args[1]["resend"]["resent"] == [E]
+    with patch.object(api, "_build_config_response", return_value={}):
+        await api.ws_cover_resend(MagicMock(), conn, {"id": 2}, MagicMock(), coordinator)
+    coordinator.resend.assert_called_with(None)
     with patch.object(services, "_get_entries", return_value={"e": SimpleNamespace(coordinator=coordinator)}):
         await services._handle_resend(MagicMock(), SimpleNamespace(data={}))
     coordinator.resend.assert_called_with(None)
-    assert coordinator.async_request_refresh.await_count == 2
+    assert coordinator.async_request_refresh.await_count == 3

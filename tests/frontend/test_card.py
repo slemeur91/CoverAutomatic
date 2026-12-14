@@ -45,6 +45,22 @@ def test_card_commands_call_cover_services(mount) -> None:
     assert m.errors() == []
 
 
+def test_card_dimmed_command_still_sends(mount) -> None:
+    """Real position unknown (option always_send): close is greyed but usable."""
+    m = mount("fr", mode="card", init_script=WITH_STATUS.replace("position: 0 }}", "position: 0, always_send: true }}").replace(
+        "position: 0 }", "position: 0, always_send: true }"))
+    close = m.root('.cmd[data-cmd="close_cover"]')
+    assert close.is_enabled() and "dim" in close.get_attribute("class")
+    assert close.get_attribute("title") == "Fermer : déjà demandé, cliquer pour renvoyer"
+    assert m.root(".cmd.dim").count() == 1
+    close.click()
+    m.page.wait_for_timeout(100)
+    assert m.js("window.__services") == [
+        {"domain": "cover", "service": "close_cover", "data": {"entity_id": SALON}}
+    ]
+    assert m.errors() == []
+
+
 def test_card_commands_can_be_hidden(mount) -> None:
     m = mount("fr", mode="card", init_script=WITH_STATUS + "window.__cardConfig = { show_commands: false };")
     assert m.root(".cmd").count() == 0

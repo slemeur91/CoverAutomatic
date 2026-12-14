@@ -137,7 +137,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   signaler d'erreur, l'intégration est rechargée une seule fois pour tous ses volets, puis les commandes sont renvoyées.
 - **Toujours envoyer la commande** (option par volet) : pour les volets qui n'indiquent pas leur position réelle, par
   exemple après une manœuvre à la télécommande, la position est envoyée à chaque changement de règle et à la fin d'une
-  pause ou d'une protection, même si le volet semble déjà en place. Service `resend` et bouton pour le faire à la demande.
+  pause ou d'une protection, même si le volet semble déjà en place. Les boutons Ouvrir
+  et Fermer restent utilisables. Service `resend` et boutons pour renvoyer les positions à la demande.
 - **Protection vent par volet** : chaque volet peut être exclu de la protection vent (par exemple, seuls les stores
   d'une pergola restent protégés).
 - **Règle en attente** : un volet en manuel, en pause, verrouillé ou en protection vent affiche en gris, avec une icône
@@ -616,13 +617,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.8.0
+2.8.1
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.8.0 (2026-12-13), basée sur la version d'origine
+Dernière version : v2.8.1 (2026-12-14), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

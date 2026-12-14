@@ -155,6 +155,42 @@ def test_cover_commands(mount) -> None:
     assert m.errors() == []
 
 
+def test_real_position_unknown_commands_and_resend_all(mount) -> None:
+    """Option always_send: greyed button still usable, resend button at the right end."""
+    m = mount("fr")
+    m.tab("covers")
+    all_btn = m.root('[data-action="covers-resend-all"]')
+    assert not all_btn.is_visible()
+    m.js(f"window.__el._config.covers['{SALON}'].always_send = true; window.__el._updateLiveCells()")
+    assert all_btn.is_visible() and all_btn.inner_text().strip() == "Renvoyer les positions (1)"
+    bar = m.root(".covers-toolbar").bounding_box()
+    box = all_btn.bounding_box()
+    assert abs((box["x"] + box["width"]) - (bar["x"] + bar["width"])) < 2
+    close = m.root(f'[data-action="cover-command"][data-id="{SALON}"][data-cmd="close_cover"]')
+    assert close.is_enabled() and "dim" in close.get_attribute("class")
+    assert close.get_attribute("title") == "Fermer : déjà demandé, cliquer pour renvoyer"
+    close.click()
+    m.page.wait_for_timeout(200)
+    assert m.js("window.__services")[-1] == {
+        "domain": "cover", "service": "close_cover", "data": {"entity_id": SALON}}
+    # Unavailable: really disabled
+    m.js(f"""(() => {{
+      const hass = window.__hass, st = hass.states["{SALON}"];
+      window.__el.hass = {{ ...hass, states: {{ ...hass.states, "{SALON}": {{ ...st, state: "unavailable" }} }} }};
+    }})()""")
+    m.page.wait_for_timeout(300)
+    assert close.is_disabled()
+    # Every cover with the option, then the result in a message
+    m.js("""(() => { const el = window.__el, ws = el._ws.bind(el);
+      el._ws = async (t, d) => { const r = await ws(t, d);
+        return t.endsWith("cover/resend") ? { ...r, resend: { resent: ["a", "b"], refused: ["c"] } } : r; }; })()""")
+    all_btn.click()
+    m.page.wait_for_timeout(200)
+    assert "entity_id" not in m.ws("cover_automatic/cover/resend")[-1]
+    assert "Positions renvoyées : 2, volets ignorés : 1" in m.js("window.__el.shadowRoot.textContent")
+    assert m.errors() == []
+
+
 def test_cover_commands_follow_live_state(mount) -> None:
     m = mount()
     m.tab("covers")
