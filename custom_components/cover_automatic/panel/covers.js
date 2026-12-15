@@ -252,24 +252,25 @@ export const CoversMixin = (Base) => class extends Base {
 
     let html = '';
 
-    // Collapsible add covers section
-    if (available.length > 0) {
-      if (this._addingCover) {
-        html += '<div class="card mb-16"><div class="card-header">';
-        html += `<span>${this._t("cover_add")}</span>`;
-        html += `<button class="btn-icon" data-action="cover-add-cancel" title="${this._t("cancel")}">&#10005;</button>`;
-        html += '</div>';
-        html += '<div class="card-body"><div class="form-row">';
-        html += `<select id="cover-add-select" class="add-cover-select" multiple>`;
-        for (const a of available) {
-          html += `<option value="${this._esc(a.entity_id)}">${this._esc(a.name)} (${this._esc(a.entity_id)})</option>`;
-        }
-        html += '</select></div>';
-        html += `<div class="form-row mt-8"><button class="btn btn-primary" data-action="cover-add">${this._t("add")}</button></div>`;
-        html += '</div></div>';
-      } else {
-        html += `<div class="mb-12 covers-toolbar"><button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>${this._rearmAllHtml()}${this._resendAllHtml()}</div>`;
+    // Collapsible add covers section. The toolbar is shown even when every
+    // cover is already managed: re-arm and resend do not depend on it.
+    if (available.length > 0 && this._addingCover) {
+      html += '<div class="card mb-16"><div class="card-header">';
+      html += `<span>${this._t("cover_add")}</span>`;
+      html += `<button class="btn-icon" data-action="cover-add-cancel" title="${this._t("cancel")}">&#10005;</button>`;
+      html += '</div>';
+      html += '<div class="card-body"><div class="form-row">';
+      html += `<select id="cover-add-select" class="add-cover-select" multiple>`;
+      for (const a of available) {
+        html += `<option value="${this._esc(a.entity_id)}">${this._esc(a.name)} (${this._esc(a.entity_id)})</option>`;
       }
+      html += '</select></div>';
+      html += `<div class="form-row mt-8"><button class="btn btn-primary" data-action="cover-add">${this._t("add")}</button></div>`;
+      html += '</div></div>';
+    } else {
+      const add = available.length > 0
+        ? `<button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>` : "";
+      html += `<div class="mb-12 covers-toolbar">${add}${this._rearmAllHtml()}${this._resendAllHtml()}</div>`;
     }
 
     if (entries.length === 0 && !this._addingCover) {

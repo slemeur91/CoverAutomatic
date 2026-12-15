@@ -46,10 +46,19 @@ export const RulesMixin = (Base) => class extends Base {
   // facades and the covers of a rule add up). Shown greyed and selected,
   // not clickable; its own selection is kept for when the facade is removed.
   _ruleCoverIncludedAttrs(cover, facadeIds) {
-    const facade = cover.facade_id && (facadeIds || []).includes(cover.facade_id)
-      ? (this._config.facades || {})[cover.facade_id] : null;
-    if (!facade) return "";
-    return ` data-included aria-disabled="true" title="${this._esc(this._t("rule_cover_included").replace("{facade}", facade.name || cover.facade_id))}"`;
+    const facade = this._ruleIncludingFacade(cover, facadeIds);
+    return facade ? ` data-included aria-disabled="true" title="${this._esc(this._ruleCoverIncludedTitle(facade))}"` : "";
+  }
+
+  // Chosen facade that already includes this cover (null if none)
+  _ruleIncludingFacade(cover, facadeIds) {
+    if (!cover || !cover.facade_id || !(facadeIds || []).includes(cover.facade_id)) return null;
+    const facade = (this._config.facades || {})[cover.facade_id];
+    return facade ? { ...facade, id: cover.facade_id } : null;
+  }
+
+  _ruleCoverIncludedTitle(facade) {
+    return this._t("rule_cover_included").replace("{facade}", facade.name || facade.id);
   }
 
   // A facade was (un)selected: show its covers as included or not
@@ -60,13 +69,13 @@ export const RulesMixin = (Base) => class extends Base {
     const facadeIds = [...root.querySelectorAll(`[data-action="rule-facade-toggle"]${sel}.selected`)].map(el => el.dataset.facade);
     const covers = this._config.covers || {};
     for (const el of root.querySelectorAll(`[data-action="rule-cover-toggle"]${sel}`)) {
-      const cover = covers[el.dataset.cover];
-      const tpl = document.createElement("template");
-      tpl.innerHTML = `<i${cover ? this._ruleCoverIncludedAttrs(cover, facadeIds) : ""}></i>`;
-      const ref = tpl.content.firstChild;
-      for (const name of ["data-included", "aria-disabled", "title"]) {
-        if (ref.hasAttribute(name)) el.setAttribute(name, ref.getAttribute(name));
-        else el.removeAttribute(name);
+      const facade = this._ruleIncludingFacade(covers[el.dataset.cover], facadeIds);
+      if (facade) {
+        el.setAttribute("data-included", "");
+        el.setAttribute("aria-disabled", "true");
+        el.title = this._ruleCoverIncludedTitle(facade);
+      } else {
+        for (const name of ["data-included", "aria-disabled", "title"]) el.removeAttribute(name);
       }
     }
   }
@@ -534,6 +543,7 @@ export const RulesMixin = (Base) => class extends Base {
   }
 
   async _onRuleSave(ruleId) {
+    if (this._ruleSaving) return;
     const invalid = this._ruleEditorInvalid(ruleId);
     if (invalid) {
       this._showToast(this._t("rule_invalid_fields"), true);
@@ -551,23 +561,31 @@ export const RulesMixin = (Base) => class extends Base {
       }
       return;
     }
-    // YAML conditions: wait until params.config matches the typed YAML
-    await this._flushHaValidations(ruleId);
-    const data = this._collectRuleEditorData(this.shadowRoot, ruleId);
-    if (!data) return;
-    // A valid YAML condition the form can show goes back to the form view
-    // (templates and other complex conditions stay in YAML).
-    (data.conditions || []).forEach((c, idx) => {
-      if (!c || c.type !== "ha_condition" || !c.params || c.params.ui !== "yaml") return;
-      const live = this._haLive && this._haLive[ruleId + ":" + idx];
-      if (live && (live.pending || live.valid === false)) return;
-      if (this._haFormModel(c.params.config, c.params.op)) c.params = { ...c.params, ui: "form" };
-    });
+    // Cancel / Save greyed while the save is on its way (no double send)
+    this._ruleSaving = true;
+    this._refreshRuleActions();
     try {
+      // YAML conditions: wait until params.config matches the typed YAML
+      await this._flushHaValidations(ruleId);
+      const data = this._collectRuleEditorData(this.shadowRoot, ruleId);
+      if (!data) return;
+      // A valid YAML condition the form can show goes back to the form view
+      // (templates and other complex conditions stay in YAML).
+      (data.conditions || []).forEach((c, idx) => {
+        if (!c || c.type !== "ha_condition" || !c.params || c.params.ui !== "yaml") return;
+        const live = this._haLive && this._haLive[ruleId + ":" + idx];
+        if (live && (live.pending || live.valid === false)) return;
+        if (this._haFormModel(c.params.config, c.params.op)) c.params = { ...c.params, ui: "form" };
+      });
       const result = await this._ws("cover_automatic/rule/update", data);
+      this._ruleSaving = false;
       this._updateConfigFromResult(result, { resetDraft: true });
       this._refreshCondPreview();
     } catch (e) { console.error(e); this._showError(e); }
+    finally {
+      this._ruleSaving = false;
+      this._refreshRuleActions();
+    }
   }
 
   // Apply a structural change (conditions/groups) to the editor draft only:
@@ -769,8 +787,8 @@ export const RulesMixin = (Base) => class extends Base {
     const id = CSS.escape(d.id);
     const buttons = root.querySelectorAll(`[data-action="rule-cancel"][data-id="${id}"], [data-action="rule-save"][data-id="${id}"]`);
     if (!buttons.length) return;
-    const dirty = this._ruleDraftDirty();
-    for (const btn of buttons) btn.disabled = !dirty;
+    const usable = !this._ruleSaving && this._ruleDraftDirty();
+    for (const btn of buttons) btn.disabled = !usable;
   }
 
   // Cancel: back to the saved rule, editor kept open (after confirmation)

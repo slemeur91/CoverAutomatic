@@ -191,6 +191,25 @@ def test_real_position_unknown_commands_and_resend_all(mount) -> None:
     assert m.errors() == []
 
 
+def test_toolbar_without_covers_to_add(mount) -> None:
+    """Every cover already managed: no "Add", but re-arm and resend stay reachable."""
+    m = mount("fr")
+    m.js(f"""(() => {{ const el = window.__el; el._config.available_covers = [];
+      el._config.covers['{SALON}'].always_send = true;
+      Object.assign(el._config.live_covers['{SALON}'], {{ safety_latched: 'alarme_incendie', rearm_blocked: false }});
+      el._render(); }})()""")
+    assert m.root('[data-action="cover-add-start"]').count() == 0
+    assert m.root('[data-action="covers-resend-all"]').is_visible()
+    assert m.root('[data-action="covers-rearm-all"]').is_visible()
+    resend, bar = m.root('[data-action="covers-resend-all"]').bounding_box(), m.root(".covers-toolbar").bounding_box()
+    assert abs((resend["x"] + resend["width"]) - (bar["x"] + bar["width"])) < 2
+    # Nothing to show: the empty toolbar takes no room
+    m.js(f"""(() => {{ const el = window.__el; el._config.covers['{SALON}'].always_send = false;
+      el._config.live_covers['{SALON}'].safety_latched = null; el._render(); }})()""")
+    assert not m.root(".covers-toolbar").is_visible()
+    assert m.errors() == []
+
+
 def test_cover_commands_follow_live_state(mount) -> None:
     m = mount()
     m.tab("covers")
@@ -503,6 +522,19 @@ def test_rule_cancel_and_save_buttons(mount) -> None:
     assert m.root('[data-action="rule-cancel"][data-id="fermer_tout"]').is_disabled()
     assert m.root('[data-action="rule-save"][data-id="fermer_tout"]').is_disabled()
     assert m.ws("cover_automatic/rule/update") == []
+    # Save: greyed while the request is on its way, a second click sends nothing
+    name = m.root('.rule-name-input[data-id="fermer_tout"]')
+    name.fill("Tout fermer")
+    m.js("""(() => { const el = window.__el, ws = el._ws.bind(el);
+      el._ws = (type, data) => type === "cover_automatic/rule/update"
+        ? new Promise(r => setTimeout(() => r(ws(type, data)), 400)) : ws(type, data); })()""")
+    save = m.root('[data-action="rule-save"][data-id="fermer_tout"]')
+    save.click()
+    m.page.wait_for_timeout(50)
+    assert save.is_disabled()
+    save.dispatch_event("click")
+    m.page.wait_for_timeout(600)
+    assert len(m.ws("cover_automatic/rule/update")) == 1
     assert m.errors() == []
 
 

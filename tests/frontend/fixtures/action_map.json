@@ -1770,9 +1770,11 @@
   "calls": [
    "_onRuleSave"
   ],
-  "dom": false,
+  "dom": true,
   "events": [],
-  "state": []
+  "state": [
+   "_ruleSaving"
+  ]
  },
  "rule-editor-changed|rule-scenario-toggle|click": {
   "calls": [

@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.4] - 2026-12-15
+
+### Fixed
+
+- Covers list: the "Send positions again" and "Re-arm all" buttons were missing when every Home Assistant cover was already managed (the toolbar was only shown while covers could be added). The toolbar is now always shown, with "Add covers" only when there are covers to add.
+- Rule editor: "Save" and "Cancel" are greyed while a save is on its way, so a double click no longer sends the rule twice.
+
+### Changed
+
+- Simpler code for the covers included by a facade in the rule editor (no behaviour change).
+- Wiki: "Re-arm all" is described above the covers list, as "Add covers" is not always shown.
+
 ## [2.8.3] - 2026-12-15
 
 ### Added

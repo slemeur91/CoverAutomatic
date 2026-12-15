@@ -438,6 +438,8 @@ export const PANEL_STYLES = `
   .form-group[hidden] { display: none; }
   .covers-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .btn-resend-all { margin-left: auto; }
+  /* Nothing to show (no cover to add, none held, none with the option) */
+  .covers-toolbar:not(:has(> :not([hidden]))) { display: none; }
   .btn-resend-all[hidden] { display: none; }
   .rule-rearm-inline { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
   .rule-rearm-inline[hidden] { display: none; }
