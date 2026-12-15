@@ -1418,6 +1418,388 @@
   ],
   "state": []
  },
+ "rule-editor-changed|cond-param|change": {
+  "calls": [
+   "_updateConditionParam"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|cond-param|input": {
+  "calls": [
+   "_updateConditionParam"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|ha-form|change": {
+  "calls": [
+   "_onHaFormChange"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_haTimers",
+   "_previewSeq",
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|ha-form|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|ha-state-add|click": {
+  "calls": [
+   "_onHaStateAdd"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|ha-state-toggle|click": {
+  "calls": [
+   "_onHaStateToggle"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_haTimers",
+   "_previewSeq",
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|ha-ui|click": {
+  "calls": [
+   "_onHaUi"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|hint-toggle|click": {
+  "calls": [],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_openHints"
+  ]
+ },
+ "rule-editor-changed|master-toggle|click": {
+  "calls": [
+   "_onMasterToggle"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-add-condition-type|change": {
+  "calls": [
+   "_onRuleAddCondition"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-add-condition-type|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-add-start|click": {
+  "calls": [
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_addingRule"
+  ]
+ },
+ "rule-editor-changed|rule-cancel|click": {
+  "calls": [
+   "_onRuleCancel"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage",
+   "_confirmOkLabel"
+  ]
+ },
+ "rule-editor-changed|rule-cond-collapse-all|click": {
+  "calls": [
+   "_onCondCollapseAll"
+  ],
+  "dom": true,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cond-collapse|click": {
+  "calls": [
+   "_isCondCollapsed",
+   "_setCondCollapsed"
+  ],
+  "dom": true,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cond-down|click": {
+  "calls": [
+   "_onRuleCondReorder"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cond-group|change": {
+  "calls": [
+   "_onRuleCondMove"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cond-group|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cond-negate|click": {
+  "calls": [
+   "_onRuleCondNegate"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_previewSeq",
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|rule-cond-up|click": {
+  "calls": [
+   "_onRuleCondReorder"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-cover-toggle|click": {
+  "calls": [
+   "_refreshRuleTilt",
+   "_syncRuleDraftFromDom"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|rule-delete-condition|click": {
+  "calls": [
+   "_onRuleDeleteCondition"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-delete|click": {
+  "calls": [
+   "_onRuleDelete"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage"
+  ]
+ },
+ "rule-editor-changed|rule-drag|dragstart": {
+  "calls": [],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_dragRuleId"
+  ]
+ },
+ "rule-editor-changed|rule-duplicate|click": {
+  "calls": [
+   "_confirmLeaveRule"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage",
+   "_confirmOkLabel"
+  ]
+ },
+ "rule-editor-changed|rule-expand|click": {
+  "calls": [
+   "_confirmLeaveRule"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage",
+   "_confirmOkLabel"
+  ]
+ },
+ "rule-editor-changed|rule-facade-toggle|click": {
+  "calls": [
+   "_refreshRuleIncludedCovers",
+   "_refreshRuleTilt",
+   "_syncRuleDraftFromDom"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|rule-field|change": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-field|input": {
+  "calls": [
+   "_syncRuleDraftFromDom"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-filter|change": {
+  "calls": [
+   "_effectiveRuleFilter",
+   "_render"
+  ],
+  "dom": true,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-filter|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-group-add|click": {
+  "calls": [
+   "_onRuleGroupAdd"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-group-delete|click": {
+  "calls": [
+   "_onRuleGroupDelete"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_confirmCallback",
+   "_confirmMessage"
+  ]
+ },
+ "rule-editor-changed|rule-group-down|click": {
+  "calls": [
+   "_onRuleGroupReorder"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-group-op|change": {
+  "calls": [
+   "_edRule",
+   "_refreshCondPreview",
+   "_ruleGroups"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_previewSeq"
+  ]
+ },
+ "rule-editor-changed|rule-group-op|input": {
+  "calls": [],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-group-up|click": {
+  "calls": [
+   "_onRuleGroupReorder"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-prio-down|click": {
+  "calls": [
+   "_onRuleMove"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_ruleMoving"
+  ]
+ },
+ "rule-editor-changed|rule-prio-up|click": {
+  "calls": [
+   "_onRuleMove"
+  ],
+  "dom": false,
+  "events": [],
+  "state": [
+   "_ruleMoving"
+  ]
+ },
+ "rule-editor-changed|rule-save|click": {
+  "calls": [
+   "_onRuleSave"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|rule-scenario-toggle|click": {
+  "calls": [
+   "_syncRuleDraftFromDom"
+  ],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_ruleDraft"
+  ]
+ },
+ "rule-editor-changed|rule-toggle-enabled|click": {
+  "calls": [
+   "_onRuleToggleEnabled"
+  ],
+  "dom": false,
+  "events": [],
+  "state": []
+ },
+ "rule-editor-changed|toggle-menu|click": {
+  "calls": [],
+  "dom": false,
+  "events": [
+   "hass-toggle-menu"
+  ],
+  "state": []
+ },
  "rule-editor-sun|cond-param|change": {
   "calls": [
    "_updateConditionParam"
@@ -1709,14 +2091,6 @@
   "state": [
    "_ruleMoving"
   ]
- },
- "rule-editor-sun|rule-save|click": {
-  "calls": [
-   "_onRuleSave"
-  ],
-  "dom": false,
-  "events": [],
-  "state": []
  },
  "rule-editor-sun|rule-scenario-toggle|click": {
   "calls": [
@@ -2050,14 +2424,6 @@
   "state": [
    "_ruleMoving"
   ]
- },
- "rule-editor-various|rule-save|click": {
-  "calls": [
-   "_onRuleSave"
-  ],
-  "dom": false,
-  "events": [],
-  "state": []
  },
  "rule-editor-various|rule-scenario-toggle|click": {
   "calls": [
@@ -2417,14 +2783,6 @@
   "state": [
    "_ruleMoving"
   ]
- },
- "rule-editor|rule-save|click": {
-  "calls": [
-   "_onRuleSave"
-  ],
-  "dom": false,
-  "events": [],
-  "state": []
  },
  "rule-editor|rule-scenario-toggle|click": {
   "calls": [
@@ -2951,7 +3309,8 @@
  },
  "settings-backup|backup-import|click": {
   "calls": [
-   "_onBackupFileSelected"
+   "_onBackupFileSelected",
+   "_refreshRuleActions"
   ],
   "dom": false,
   "events": [],

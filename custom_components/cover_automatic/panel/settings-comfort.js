@@ -190,6 +190,7 @@ export const SettingsComfortMixin = (Base) => class extends Base {
     this._refreshSunExplain();
     this._refreshHystExplains();
     this._refreshEntityDriven();
+    this._refreshRuleActions();
     root.querySelectorAll(".opt-box[data-dep]").forEach(box => {
       let ctl = null;
       try { ctl = root.querySelector(box.dataset.dep); } catch (e) { ctl = null; }

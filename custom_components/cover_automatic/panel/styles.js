@@ -1268,6 +1268,7 @@ export const PANEL_STYLES = `
     color: #fff;
   }
   .btn-primary:hover { filter: brightness(1.1); }
+  .rule-editor-actions .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; background-image: none; }
   .btn-secondary {
     background: transparent;
     color: var(--ca-primary);
@@ -1916,6 +1917,7 @@ export const PANEL_STYLES = `
   .rule-editor-actions {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
     margin-top: 16px;
     /* Stays in view while scrolling a long rule */
     position: sticky;

@@ -471,6 +471,41 @@ def test_cover_wind_protection_option(mount) -> None:
     assert m.errors() == []
 
 
+def test_rule_cancel_and_save_buttons(mount) -> None:
+    """Cancel left of Save, both greyed until a change; Cancel asks before reverting."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="fermer_tout"]')
+    cancel = m.root('[data-action="rule-cancel"][data-id="fermer_tout"]')
+    save = m.root('[data-action="rule-save"][data-id="fermer_tout"]')
+    assert cancel.is_disabled() and save.is_disabled()
+    assert cancel.bounding_box()["x"] < save.bounding_box()["x"]
+    name = m.root('.rule-name-input[data-id="fermer_tout"]')
+    before = name.input_value()
+    name.fill("Tout fermer")
+    assert cancel.is_enabled() and save.is_enabled()
+    name.fill(before)  # back to the saved value: nothing to cancel or save
+    assert cancel.is_disabled() and save.is_disabled()
+    m.root('[data-action="rule-scenario-toggle"][data-rule="fermer_tout"]').first.click()
+    assert cancel.is_enabled()
+    name.fill("Tout fermer")
+    # Cancel: confirmation; "Annuler" in the dialog keeps the changes
+    cancel.click()
+    dialog = m.root(".confirm-dialog")
+    assert "Abandonner les modifications de cette règle" in dialog.inner_text()
+    m.click('.confirm-dialog [data-action="confirm-cancel"]')
+    assert name.input_value() == "Tout fermer"
+    cancel.click()
+    m.click('.confirm-dialog [data-action="confirm-ok"]')
+    m.page.wait_for_timeout(200)
+    name = m.root('.rule-name-input[data-id="fermer_tout"]')
+    assert name.input_value() == before  # editor still open, saved rule back
+    assert m.root('[data-action="rule-cancel"][data-id="fermer_tout"]').is_disabled()
+    assert m.root('[data-action="rule-save"][data-id="fermer_tout"]').is_disabled()
+    assert m.ws("cover_automatic/rule/update") == []
+    assert m.errors() == []
+
+
 def test_rule_covers_included_by_facade(mount) -> None:
     """Covers of a chosen facade: greyed, shown selected, not clickable; draft unchanged."""
     m = mount("fr")

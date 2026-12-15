@@ -11,7 +11,11 @@ export const EventsMixin = (Base) => class extends Base {
     this._delegationBound = true;
     const root = this.shadowRoot;
 
-    root.addEventListener("click", (e) => this._handleClick(e));
+    root.addEventListener("click", (e) => {
+      this._handleClick(e);
+      // Chips and buttons change the rule draft: Cancel / Save follow
+      this._refreshRuleActions();
+    });
     root.addEventListener("change", (e) => { this._handleChange(e); this._refreshDeps(); });
     root.addEventListener("input", (e) => { this._handleInput(e); this._refreshDeps(); });
     root.addEventListener("dragstart", (e) => this._handleDragStart(e));
@@ -278,6 +282,7 @@ export const EventsMixin = (Base) => class extends Base {
         break;
       }
       case "rule-save": this._onRuleSave(actionEl.dataset.id); break;
+      case "rule-cancel": this._onRuleCancel(actionEl.dataset.id); break;
       case "rule-delete-condition": this._onRuleDeleteCondition(actionEl.dataset.rule, actionEl.dataset.idx); break;
       case "rule-cond-negate": this._onRuleCondNegate(actionEl); break;
       case "rule-cond-collapse": {

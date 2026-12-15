@@ -54,6 +54,12 @@ STATES = {
     "facade-add": "await tab('facades'); await click('[data-action=\"facade-add-start\"]');",
     "rules": "await tab('rules');",
     "rule-editor": "await tab('rules'); await click('.rule-info[data-id=\"ouvrir_le_jour_en_ete\"]');",
+    # Rule with an unsaved change: Cancel and Save usable
+    "rule-editor-changed": (
+        "await tab('rules'); await click('.rule-info[data-id=\"ouvrir_le_jour_en_ete\"]');"
+        "const n = R().querySelector('.rule-name-input'); n.value += ' 2';"
+        "n.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);"
+    ),
     "rule-editor-sun": "await tab('rules'); await click('.rule-info[data-id=\"velux_aeration_ete\"]');",
     # Weather, days, entity state and YAML conditions (test rule of the fixtures)
     "rule-editor-various": "await tab('rules'); await click('.rule-info[data-id=\"test_conditions_diverses\"]');",

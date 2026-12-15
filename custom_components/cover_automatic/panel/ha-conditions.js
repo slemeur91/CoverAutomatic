@@ -393,6 +393,8 @@ export const HaConditionsMixin = (Base) => class extends Base {
         // A newer edit is already queued for validation otherwise.
         if (req.yaml !== undefined && p.yaml === req.yaml) p.config = res.config || null;
         this._refreshHaStatusBox(ruleId, idx);
+        // The checked YAML changed the draft after the input: Cancel / Save follow
+        this._refreshRuleActions();
         this._refreshCondPreview();
       } catch (e) {
         console.error(e);

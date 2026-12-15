@@ -365,8 +365,10 @@ export const RulesMixin = (Base) => class extends Base {
     html += this._renderConditionGroups(rule);
 
     // Save button
+    // Greyed while nothing changed (see _refreshRuleActions)
     html += `<div class="rule-editor-actions">
-      <button class="btn btn-primary" data-action="rule-save" data-id="${this._esc(rule.id)}">${this._t("save")}</button>
+      <button class="btn btn-secondary" data-action="rule-cancel" data-id="${this._esc(rule.id)}" disabled>${this._t("cancel")}</button>
+      <button class="btn btn-primary" data-action="rule-save" data-id="${this._esc(rule.id)}" disabled>${this._t("save")}</button>
     </div>`;
 
     return html;
@@ -757,6 +759,29 @@ export const RulesMixin = (Base) => class extends Base {
     // Chip order is not meaningful
     const norm = (p) => JSON.stringify({ ...p, scenario_ids: [...p.scenario_ids].sort(), facade_ids: [...p.facade_ids].sort(), cover_ids: [...p.cover_ids].sort() });
     return norm(this._buildRulePayload(d.id, d.rule)) !== norm(this._buildRulePayload(d.id, saved));
+  }
+
+  // Cancel and Save of the open rule: usable only once something changed
+  _refreshRuleActions() {
+    const d = this._ruleDraft;
+    const root = this.shadowRoot;
+    if (!d || !root) return;
+    const id = CSS.escape(d.id);
+    const buttons = root.querySelectorAll(`[data-action="rule-cancel"][data-id="${id}"], [data-action="rule-save"][data-id="${id}"]`);
+    if (!buttons.length) return;
+    const dirty = this._ruleDraftDirty();
+    for (const btn of buttons) btn.disabled = !dirty;
+  }
+
+  // Cancel: back to the saved rule, editor kept open (after confirmation)
+  _onRuleCancel(ruleId) {
+    if (!this._ruleDraftDirty()) return;
+    this._showConfirm(this._t("rule_cancel_confirm"), () => {
+      this._setExpandedRule(ruleId);
+      // The editor still shows the edits: not read back into the new draft
+      this._noDomSync = true;
+      try { this._render(); } finally { this._noDomSync = false; }
+    }, this._t("discard"));
   }
 
   // Run `then` after the user agreed to drop unsaved rule edits (if any).
