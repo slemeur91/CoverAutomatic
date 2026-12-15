@@ -471,6 +471,33 @@ def test_cover_wind_protection_option(mount) -> None:
     assert m.errors() == []
 
 
+def test_rule_covers_included_by_facade(mount) -> None:
+    """Covers of a chosen facade: greyed, shown selected, not clickable; draft unchanged."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="ouvrir_le_jour_en_ete"]')
+    rule = '[data-rule="ouvrir_le_jour_en_ete"]'
+    facade = m.root(f'[data-action="rule-facade-toggle"]{rule}[data-facade="salon"]')
+    cover = m.root(f'[data-action="rule-cover-toggle"]{rule}[data-cover="{SALON}"]')
+    if "selected" in facade.get_attribute("class"):
+        facade.click()
+    assert cover.get_attribute("data-included") is None
+    if "selected" not in cover.get_attribute("class"):
+        cover.click()  # chosen on its own
+    facade.click()
+    assert cover.get_attribute("data-included") == ""
+    assert cover.get_attribute("aria-disabled") == "true"
+    assert cover.get_attribute("title") == "Inclus par la façade " + m.js(
+        "window.__el._config.facades.salon.name")
+    cover.dispatch_event("click")  # no effect while included
+    draft = m.js("window.__el._ruleDraft.rule")
+    assert "salon" in draft["facade_ids"] and SALON in draft["cover_ids"]
+    facade.click()  # back to its own selection
+    assert cover.get_attribute("data-included") is None and "selected" in cover.get_attribute("class")
+    assert "Une façade inclut tous ses volets" in m.js("window.__el._t('rule_assignment_hint')")
+    assert m.errors() == []
+
+
 def test_rule_manual_rearm_option(mount) -> None:
     """Manual re-arm: offered only on a safety rule, left of the safety switch."""
     m = mount("fr")

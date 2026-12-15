@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.8.2] - 2026-12-15
+
+### Changed
+
+- Rule editor: the covers of a chosen facade are shown greyed and selected in the covers list, with the tooltip "Included by the facade …", and cannot be clicked: the facades and the covers of a rule add up, so choosing a facade already targets all its covers. Unselecting the facade gives them back their own selection. The explanation of the facades and covers fields says so. How rules target covers is unchanged.
+
 ## [2.8.1] - 2026-12-14
 
 ### Added

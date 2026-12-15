@@ -299,8 +299,11 @@ export const EventsMixin = (Base) => class extends Base {
       case "rule-facade-toggle":
       case "rule-scenario-toggle":
       case "rule-cover-toggle":
+        // Cover included by a chosen facade: (un)selecting it changes nothing
+        if (actionEl.hasAttribute("data-included")) break;
         actionEl.classList.toggle("selected");
         this._syncRuleDraftFromDom();
+        if (action === "rule-facade-toggle") this._refreshRuleIncludedCovers(actionEl.dataset.rule);
         if (action !== "rule-scenario-toggle") this._refreshRuleTilt(actionEl.dataset.rule);
         break;
       case "hint-toggle": {

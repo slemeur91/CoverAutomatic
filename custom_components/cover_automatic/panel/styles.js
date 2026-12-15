@@ -1755,6 +1755,12 @@ export const PANEL_STYLES = `
     border-color: var(--ca-primary);
   }
   .multi-select .ms-item:hover { border-color: var(--ca-primary); }
+  /* Cover included by a chosen facade: greyed, shown selected, not clickable */
+  .multi-select .ms-item[data-included],
+  .multi-select .ms-item[data-included]:hover {
+    background: var(--ca-primary); color: #fff; border-color: var(--ca-primary);
+    opacity: .45; cursor: default;
+  }
 
   /* Empty state */
   .empty-state {

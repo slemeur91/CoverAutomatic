@@ -1625,6 +1625,7 @@
  },
  "rule-editor-sun|rule-facade-toggle|click": {
   "calls": [
+   "_refreshRuleIncludedCovers",
    "_refreshRuleTilt",
    "_syncRuleDraftFromDom"
   ],
@@ -1965,6 +1966,7 @@
  },
  "rule-editor-various|rule-facade-toggle|click": {
   "calls": [
+   "_refreshRuleIncludedCovers",
    "_refreshRuleTilt",
    "_syncRuleDraftFromDom"
   ],
@@ -2304,6 +2306,7 @@
  },
  "rule-editor|rule-facade-toggle|click": {
   "calls": [
+   "_refreshRuleIncludedCovers",
    "_refreshRuleTilt",
    "_syncRuleDraftFromDom"
   ],

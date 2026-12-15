@@ -42,6 +42,35 @@ export const RulesMixin = (Base) => class extends Base {
     }
   }
 
+  // Cover of a facade chosen in the rule: already targeted through it (the
+  // facades and the covers of a rule add up). Shown greyed and selected,
+  // not clickable; its own selection is kept for when the facade is removed.
+  _ruleCoverIncludedAttrs(cover, facadeIds) {
+    const facade = cover.facade_id && (facadeIds || []).includes(cover.facade_id)
+      ? (this._config.facades || {})[cover.facade_id] : null;
+    if (!facade) return "";
+    return ` data-included aria-disabled="true" title="${this._esc(this._t("rule_cover_included").replace("{facade}", facade.name || cover.facade_id))}"`;
+  }
+
+  // A facade was (un)selected: show its covers as included or not
+  _refreshRuleIncludedCovers(ruleId) {
+    const root = this.shadowRoot;
+    if (!root) return;
+    const sel = `[data-rule="${CSS.escape(ruleId)}"]`;
+    const facadeIds = [...root.querySelectorAll(`[data-action="rule-facade-toggle"]${sel}.selected`)].map(el => el.dataset.facade);
+    const covers = this._config.covers || {};
+    for (const el of root.querySelectorAll(`[data-action="rule-cover-toggle"]${sel}`)) {
+      const cover = covers[el.dataset.cover];
+      const tpl = document.createElement("template");
+      tpl.innerHTML = `<i${cover ? this._ruleCoverIncludedAttrs(cover, facadeIds) : ""}></i>`;
+      const ref = tpl.content.firstChild;
+      for (const name of ["data-included", "aria-disabled", "title"]) {
+        if (ref.hasAttribute(name)) el.setAttribute(name, ref.getAttribute(name));
+        else el.removeAttribute(name);
+      }
+    }
+  }
+
   _refreshRuleTilt(ruleId) {
     const root = this.shadowRoot;
     const row = root && root.querySelector(`[data-rule-top="${CSS.escape(ruleId)}"]`);
@@ -324,7 +353,7 @@ export const RulesMixin = (Base) => class extends Base {
       <span class="rule-inline-label">${this._t("rule_covers")}</span>
       <div class="multi-select">${Object.values(covers).map(c => {
         const sel = (rule.cover_ids || []).includes(c.entity_id) ? " selected" : "";
-        return `<button class="ms-item${sel}" data-action="rule-cover-toggle" data-rule="${rid}" data-cover="${this._esc(c.entity_id)}">${this._esc(c.name)}</button>`;
+        return `<button class="ms-item${sel}" data-action="rule-cover-toggle" data-rule="${rid}" data-cover="${this._esc(c.entity_id)}"${this._ruleCoverIncludedAttrs(c, rule.facade_ids)}>${this._esc(c.name)}</button>`;
       }).join("")}</div>
     </div>`;
 
