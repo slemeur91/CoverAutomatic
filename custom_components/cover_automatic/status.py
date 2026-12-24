@@ -101,8 +101,7 @@ class StatusMixin:
                 i18n.text(self.hass, _PAUSED_TEXTS[mode], minutes=duration) + i18n.pause_details(self.hass, details),
                 cover.entity_id,
             )
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+        self._notify_entities()
 
     def resume_cover(self, entity_id: str, logbook_text: str | None = None) -> None:
         """Resume automation for a cover.
@@ -153,8 +152,7 @@ class StatusMixin:
             self._release_order(entity_id)
             # Sync expected position to current to prevent immediate re-pause
             self._update_last_position_from_state(entity_id)
-            if self.data is not None:
-                self.async_set_updated_data(self.data)
+            self._notify_entities()
 
     def _sync_cover_statuses(self) -> None:  # noqa: C901 -- complexity 19, to reduce (see CHANGELOG 2.1.3)
         """Sync cover statuses from sensor states.
@@ -192,15 +190,7 @@ class StatusMixin:
             # Check lock sensor state (window contact)
             if self._is_sensor_open(cover_raw, "lock_sensor"):
                 if self._cover_states.get(entity_id) != CoverStatus.LOCKED:
-                    lock_pos = self._cover_val(cover_raw, "lock_position")
-                    current = self._get_current_position(entity_id)
-                    if self._lock_moves(cover_raw, current, lock_pos):
-                        lock_tilt = self._cover_val(cover_raw, "lock_tilt_position")
-                        self._lock_cover(entity_id, lock_pos, lock_tilt=lock_tilt)
-                    else:
-                        prev = self._cover_states.get(entity_id, CoverStatus.AUTO)
-                        self._pre_lock_states[entity_id] = CoverStatus.AUTO if prev == CoverStatus.PAUSED else prev
-                        self._lock_in_place(entity_id, cover_raw)
+                    self._lock_open_window(entity_id, cover_raw)
                 self._sensor_unknown_kept.discard(entity_id)
                 continue
 
@@ -338,9 +328,7 @@ class StatusMixin:
         target = int(result.position)
         if self._is_sensor_open(cover_raw, "vent_sensor"):
             target = max(target, int(self._cover_val(cover_raw, "vent_position")))
-        if cover_raw.get("inverted", False):
-            target = 100 - target
-        target = self._effective_position(entity_id, target)
+        target = self._to_raw(entity_id, cover_raw, target)
         tolerance = self._cover_val(cover_raw, "min_position_change")
         if not isinstance(tolerance, (int, float)) or isinstance(tolerance, bool):
             tolerance = MANUAL_OVERRIDE_TOLERANCE
@@ -355,7 +343,7 @@ class StatusMixin:
                 except (TypeError, ValueError):
                     tilt_now = None
             if tilt_now is not None:
-                wanted = 100 - int(tilt_target) if cover_raw.get("inverted_tilt", False) else int(tilt_target)
+                wanted = self._to_raw_tilt(cover_raw, int(tilt_target))
                 if abs(tilt_now - wanted) > tolerance:
                     return False
         rule = self.storage.rules.get(result.rule_id) if result.rule_id else None
@@ -377,11 +365,10 @@ class StatusMixin:
         The entities (automation switch, status sensor) are notified right
         away, also when a protection keeps the status: the switch state
         changed either way. Without it a toggle from the panel only showed
-        in Home Assistant at the next update cycle (up to a minute later).
+        in Home Assistant at the next update cycle.
         """
         self._set_cover_manual_status(entity_id)
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+        self._notify_entities()
 
     def _set_cover_manual_status(self, entity_id: str) -> None:
         """Status part of set_cover_manual (no entity notification)."""

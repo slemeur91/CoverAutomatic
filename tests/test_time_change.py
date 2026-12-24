@@ -8,7 +8,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.util import dt as dt_util
 
+from custom_components.cover_automatic import coordinator as coord_mod
 from custom_components.cover_automatic import engine as engine_mod
+from custom_components.cover_automatic import sun
 from custom_components.cover_automatic import time_change as time_change_mod
 from custom_components.cover_automatic.engine import RuleEngine
 from custom_components.cover_automatic.models import Condition, ConditionType, CoverConfig, Rule
@@ -191,7 +193,7 @@ class _Coordinator(time_change_mod.TimeChangeMixin):
         self.hass = hass
         self.engine = MagicMock()
         self._ha_stopping = False
-        self._schedule_refresh = MagicMock()
+        self._request_refresh = MagicMock()
 
 
 class TestCoordinatorWakeUp:
@@ -217,7 +219,7 @@ class TestCoordinatorWakeUp:
 
         # The callback asks for a (debounced) refresh
         calls[-1][0](None)
-        coord._schedule_refresh.assert_called_once()
+        coord._request_refresh.assert_called_once()
         assert coord._unsub_time_change is None
 
     def test_nothing_to_wait_for(self, hass, monkeypatch) -> None:
@@ -243,7 +245,7 @@ class TestCoordinatorWakeUp:
         coord = _Coordinator(hass)
         coord._ha_stopping = True
         coord._async_on_time_change(None)
-        coord._schedule_refresh.assert_not_called()
+        coord._request_refresh.assert_not_called()
 
     def test_cancel(self, hass) -> None:
         coord = _Coordinator(hass)
@@ -281,3 +283,35 @@ async def test_shutdown_cancels_the_callback(coordinator) -> None:
         await coordinator.async_shutdown()
     unsub.assert_called_once()
     assert coordinator._unsub_time_change is None
+
+
+class TestSunTimesForPanel:
+    """Sun events sent to the time bars of the panel."""
+
+    def _times(self, hass, now: datetime) -> dict[str, int | None]:
+        with patch("homeassistant.util.dt.now", return_value=now):
+            return sun.get_sun_times(hass)
+
+    def test_minutes_match_the_events(self, hass) -> None:
+        now = _at("2026-06-15T12:00:00")
+        times = self._times(hass, now)
+        assert list(times) == ["dawn", "sunrise", "sunset", "dusk"]
+        midnight = dt_util.start_of_local_day(now).timestamp()
+        for event, minutes in times.items():
+            with patch("homeassistant.util.dt.now", return_value=now):
+                moment = sun.get_sun_event_time(hass, event)
+            assert minutes == int((moment - midnight) // 60)
+
+    def test_unknown_event_and_event_after_midnight(self, hass) -> None:
+        now = _at("2026-06-15T12:00:00")
+        after_midnight = _at("2026-06-16T00:20:00").timestamp()
+        with patch.object(
+            sun, "get_sun_event_time",
+            side_effect=lambda _hass, event: after_midnight if event == "dusk" else None,
+        ):
+            times = self._times(hass, now)
+        assert times == {"dawn": None, "sunrise": None, "sunset": None, "dusk": 1460}
+
+    def test_failure_leaves_them_empty(self, coordinator) -> None:
+        with patch.object(coord_mod, "get_sun_times", side_effect=ValueError("no location")):
+            assert coordinator.get_sun_times() == {}

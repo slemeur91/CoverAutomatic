@@ -487,7 +487,7 @@ class TestImportMigrations:
         data["migrations"] = "garbage"
         await storage.async_import_data(data)
         first = list(storage._data["migrations"])
-        await storage.async_import_data(storage.get_raw_data())
+        await storage.async_import_data(storage._data)
         assert storage._data["migrations"] == first
         assert len(first) == len(set(first))
 

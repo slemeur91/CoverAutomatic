@@ -160,7 +160,7 @@ class ReloadMixin:
             self._logbook(i18n.text(
                 self.hass, "reload_done" if ok else "reload_failed", integration=entry.title, count=len(covers),
             ))
-            self._schedule_refresh()
+            self._request_refresh()
         finally:
             self._runtime_dict("_reload_tasks").pop(entry_id, None)
 

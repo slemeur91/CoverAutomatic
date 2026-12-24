@@ -131,21 +131,6 @@ export const ConditionsMixin = (Base) => class extends Base {
     if (btn) btn.textContent = this._t(anyOpen ? "cond_expand_all" : "cond_collapse_all");
   }
 
-  // Index shift after a condition is deleted (collapsed state follows its card).
-  _shiftCollapsedConds(ruleId, removedIdx) {
-    if (!this._collapsedConds) return;
-    const next = new Set();
-    for (const key of this._collapsedConds) {
-      const sep = key.lastIndexOf(":");
-      const rid = key.slice(0, sep);
-      const i = parseInt(key.slice(sep + 1), 10);
-      if (rid !== ruleId) { next.add(key); continue; }
-      if (i === removedIdx) continue;
-      next.add(rid + ":" + (i > removedIdx ? i - 1 : i));
-    }
-    this._collapsedConds = next;
-  }
-
   // One-line summary of a condition's settings, shown when it is collapsed.
   _condSummary(c) {
     const p = c.params || {};

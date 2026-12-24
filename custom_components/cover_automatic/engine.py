@@ -45,8 +45,8 @@ COMFORT_SENSOR_GRACE_PERIOD = 900  # seconds
 HA_CONDITION_RETRY_INTERVAL = 60  # seconds
 
 # Age beyond which a remembered hysteresis state (threshold deadband, previous
-# comfort mode) is no longer trusted: about 10x the default update interval
-# (60 s). A condition that was not evaluated for that long (e.g. its rule was
+# comfort mode) is no longer trusted, well above the update interval.
+# A condition that was not evaluated for that long (e.g. its rule was
 # skipped, or sun_on_facade short-circuited before the comfort check) starts
 # again from the hard boundary instead of a state from hours ago.
 HYSTERESIS_STATE_MAX_AGE = 600  # seconds
@@ -876,17 +876,21 @@ class RuleEngine:
             return None
         return state.state
 
-    def _read_float_state(self, entity_id: str | None) -> float | None:
-        """Return an entity's numeric state rounded to 1 decimal, or None."""
-        if not entity_id:
-            return None
-        state = self.hass.states.get(entity_id)
+    def _read_number(self, entity_id: str | None) -> float | None:
+        """Numeric state of an entity, None when missing, not numeric, NaN or infinite."""
+        state = self.hass.states.get(entity_id) if entity_id else None
         if state is None:
             return None
         try:
-            return round(float(state.state), 1)
+            value = float(state.state)
         except (ValueError, TypeError):
             return None
+        return value if math.isfinite(value) else None
+
+    def _read_float_state(self, entity_id: str | None) -> float | None:
+        """Return an entity's numeric state rounded to 1 decimal, or None."""
+        value = self._read_number(entity_id)
+        return None if value is None else round(value, 1)
 
     def _eval_sun_on_facade(self, condition: Condition, cover: CoverConfig) -> bool:
         """Evaluate sun_on_facade condition.
@@ -965,12 +969,7 @@ class RuleEngine:
             self._forget_comfort(cover.entity_id)
             return None
 
-        state = self.hass.states.get(sensor_id)
-        try:
-            temp = float(state.state) if state is not None else None
-        except (ValueError, TypeError):
-            temp = None
-
+        temp = self._read_number(sensor_id)
         if temp is None:
             prev = self._last_comfort_mode.get(cover.entity_id)
             last_read = self._last_comfort_read.get(cover.entity_id)
@@ -1043,17 +1042,10 @@ class RuleEngine:
         Logs once when the entity becomes unreadable (and once when it
         recovers), not on every evaluation.
         """
-        state = self.hass.states.get(entity_id)
-        value: float | None = None
-        if state is not None and state.state not in _UNAVAILABLE_STATES:
-            try:
-                value = float(state.state)
-            except (ValueError, TypeError):
-                value = None
-            if value is not None and not math.isfinite(value):
-                value = None
+        value = self._read_number(entity_id)
         if value is None:
             if entity_id not in self._threshold_entity_failed:
+                state = self.hass.states.get(entity_id)
                 self._threshold_entity_failed.add(entity_id)
                 _LOGGER.warning(
                     "Threshold entity %s is unavailable or not numeric (%s), using %s",
@@ -1134,12 +1126,8 @@ class RuleEngine:
         threshold = self.effective_solar_threshold()
         if threshold <= 0:
             return False
-        state = self.hass.states.get(sensor_id)
-        if state is None or state.state in ("unavailable", "unknown"):
-            return False
-        try:
-            value = float(state.state)
-        except (ValueError, TypeError):
+        value = self._read_number(sensor_id)
+        if value is None:
             return False
         return self._threshold_with_hysteresis(
             sensor_id, value, float(threshold),
@@ -1200,12 +1188,11 @@ class RuleEngine:
         if not sensor_id:
             return False
 
-        state = self.hass.states.get(sensor_id)
-        if state is None:
+        temp = self._read_number(sensor_id)
+        if temp is None:
             return False
 
         try:
-            temp = float(state.state)
             threshold = float(threshold)
         except (ValueError, TypeError):
             return False
@@ -1272,9 +1259,9 @@ class RuleEngine:
     def next_time_change(self, now: float) -> float | None:
         """Next moment (timestamp) a condition may change with the clock alone.
 
-        Between two scans (60 s) the rules are only evaluated again when a
+        Between two scans the rules are only evaluated again when a
         tracked entity changes: without this, "from 06:00", "after sunset"
-        or a stability duration could take effect up to a minute late. The
+        or a stability duration could take effect late. The
         moments returned may include some where nothing changes (a few spare
         evaluations rather than a missed one): fixed times, the sun events
         plus every configured offset (the daytime windows are widened by
@@ -1535,12 +1522,11 @@ class RuleEngine:
         if not entity_id or raw_value is None:
             return False
 
-        state = self.hass.states.get(entity_id)
-        if state is None:
+        current = self._read_number(entity_id)
+        if current is None:
             return False
 
         try:
-            current = float(state.state)
             threshold = float(raw_value)
             hysteresis = float(condition.params.get("hysteresis") or 0)
         except (ValueError, TypeError):

@@ -1711,6 +1711,12 @@
    "last_change": 1792091273.68
   }
  },
+ "sun_times": {
+  "dawn": 460,
+  "sunrise": 493,
+  "sunset": 1138,
+  "dusk": 1171
+ },
  "live_facades": {
   "cuisine": {
    "sun_on_facade": true,

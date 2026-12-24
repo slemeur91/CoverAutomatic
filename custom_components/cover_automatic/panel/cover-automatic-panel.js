@@ -16,10 +16,11 @@ import { ScenariosMixin } from "./scenarios.js";
 import { SettingsMixin } from "./settings.js";
 import { SettingsComfortMixin } from "./settings-comfort.js";
 import { LogMixin } from "./log.js";
+import { TimelineMixin } from "./timeline.js";
 
 // The element is the core plus one mixin per area; every mixin only adds
 // methods (names are unique across the modules).
-class CoverAutomaticPanel extends LogMixin(SettingsComfortMixin(SettingsMixin(ScenariosMixin(HaConditionsMixin(ConditionsMixin(RulesMixin(FacadesMixin(SlideCoverMixin(CoversMixin(EventsMixin(PanelCore))))))))))) {}
+class CoverAutomaticPanel extends TimelineMixin(LogMixin(SettingsComfortMixin(SettingsMixin(ScenariosMixin(HaConditionsMixin(ConditionsMixin(RulesMixin(FacadesMixin(SlideCoverMixin(CoversMixin(EventsMixin(PanelCore)))))))))))) {}
 
 // After an update the browser may still hold the previous version: defining
 // the name again would throw (the new code runs after a page reload).

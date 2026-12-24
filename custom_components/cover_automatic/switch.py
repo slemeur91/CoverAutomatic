@@ -94,12 +94,14 @@ class CoverAutomaticMasterSwitch(CoordinatorEntity[CoverAutomaticCoordinator], S
         self.coordinator.storage.enabled = True
         await self.coordinator.storage.async_save()
         self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable global automation."""
         self.coordinator.storage.enabled = False
         await self.coordinator.storage.async_save()
         self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
 
 
 class CoverAutomaticAutoSwitch(CoordinatorEntity[CoverAutomaticCoordinator], SwitchEntity):
@@ -139,6 +141,7 @@ class CoverAutomaticAutoSwitch(CoordinatorEntity[CoverAutomaticCoordinator], Swi
             await self.coordinator.storage.async_add_cover(cover)
             self.coordinator.resume_cover(self._cover_entity_id)
             self.async_write_ha_state()
+            await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable automation."""
@@ -149,3 +152,4 @@ class CoverAutomaticAutoSwitch(CoordinatorEntity[CoverAutomaticCoordinator], Swi
             # set_cover_manual notifies the entities itself
             self.coordinator.set_cover_manual(self._cover_entity_id)
             self.async_write_ha_state()
+            await self.coordinator.async_request_refresh()

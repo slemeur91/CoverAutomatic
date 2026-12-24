@@ -136,7 +136,7 @@ class LatchMixin:
                       {"key": "safety_rearmed", "rule_id": rule_id, "rule_name": name})
         if done:
             self._persist_runtime_state()
-            self._schedule_refresh()
+            self._request_refresh()
         return {"rearmed": done, "refused": refused}
 
     def _release_to_auto(self, entity_id: str) -> None:

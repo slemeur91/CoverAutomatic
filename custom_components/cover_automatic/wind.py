@@ -10,7 +10,6 @@ from typing import Any
 
 from homeassistant.core import callback
 
-from . import coordinator_common as common
 from . import i18n
 from .const import (
     LOG_EVENT_STATUS,
@@ -177,7 +176,8 @@ class WindMixin:
         status and position -- only this cover is commanded, not all.
         """
         if self._is_sensor_open(cover_raw, "lock_sensor"):
-            self._lock_open_window(entity_id, cover_raw)
+            if self._cover_states.get(entity_id) != CoverStatus.LOCKED:
+                self._lock_open_window(entity_id, cover_raw)
             return
         status = self._cover_states.get(entity_id)
         if status == CoverStatus.WIND_PROTECTED:
@@ -212,7 +212,8 @@ class WindMixin:
                 continue
 
             if self._is_sensor_open(cover_raw, "lock_sensor"):
-                self._lock_open_window(entity_id, cover_raw)
+                if self._cover_states.get(entity_id) != CoverStatus.LOCKED:
+                    self._lock_open_window(entity_id, cover_raw)
                 continue
             if self._keeps_lock_sensor_unknown(entity_id, cover_raw):
                 _LOGGER.debug("[%s] Wind protection: kept LOCKED (window state unknown)", entity_id)
@@ -231,19 +232,15 @@ class WindMixin:
                 _LOGGER.debug("[%s] Wind protection: kept by safety rule", entity_id)
                 continue
 
-            # Move to the wind position (logical, inverted covers mirrored)
-            inverted = cover_raw.get("inverted", False)
-            actual_position = (100 - wind_pos) if inverted else wind_pos
-            self._last_positions[entity_id] = actual_position
-            self._last_command_time[entity_id] = common.time_mod.monotonic()
+            actual_position = self._to_raw(entity_id, cover_raw, wind_pos)
+            self._expect_protective_move(entity_id, actual_position)
             commands.append((entity_id, actual_position))
 
         if commands:
             self._start_wind_commands(commands)
 
         self._persist_runtime_state()
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+        self._notify_entities()
 
     def _send_wind_position(self, entity_id: str) -> None:
         """Move one wind protected cover to the wind position."""
@@ -251,9 +248,8 @@ class WindMixin:
         if cover_raw is None:
             return
         wind_pos = self._wind_position()
-        actual = (100 - wind_pos) if cover_raw.get("inverted", False) else wind_pos
-        self._last_positions[entity_id] = actual
-        self._last_command_time[entity_id] = common.time_mod.monotonic()
+        actual = self._to_raw(entity_id, cover_raw, wind_pos)
+        self._expect_protective_move(entity_id, actual)
         _LOGGER.debug("[%s] Wind protection re-applied -> %d%%", entity_id, wind_pos)
         self._start_wind_commands([(entity_id, actual)])
 
@@ -300,8 +296,7 @@ class WindMixin:
             ):
                 _LOGGER.debug("[%s] Wind command dropped: status changed meanwhile", entity_id)
                 continue
-            self._last_positions[entity_id] = self._effective_position(entity_id, position)
-            self._last_command_time[entity_id] = common.time_mod.monotonic()
+            self._expect_protective_move(entity_id, position)
             await self._async_send_position(entity_id, position)
 
     def _deactivate_wind_protection(self) -> None:
@@ -317,8 +312,7 @@ class WindMixin:
             self._release_one_from_wind(entity_id, cover_raw)
 
         self._persist_runtime_state()
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+        self._notify_entities()
 
     def _release_one_from_wind(self, entity_id: str, cover_raw: dict[str, Any]) -> None:
         """End the wind protection of one cover (end of the wind, or cover excluded).
@@ -331,16 +325,7 @@ class WindMixin:
         pre_wind = self._pre_lock_states.pop(entity_id, None)
 
         if self._is_sensor_open(cover_raw, "lock_sensor"):
-            lock_pos = self._cover_val(cover_raw, "lock_position")
-            current = self._get_current_position(entity_id)
-            if self._lock_moves(cover_raw, current, lock_pos):
-                lock_tilt = self._cover_val(cover_raw, "lock_tilt_position")
-                self._lock_cover(entity_id, lock_pos, lock_tilt=lock_tilt)
-            else:
-                # Record a pre-lock state (the pre-wind one was just
-                # dropped) so the window-closed unlock restores AUTO.
-                self._pre_lock_states[entity_id] = CoverStatus.AUTO
-                self._lock_in_place(entity_id, cover_raw)
+            self._lock_open_window(entity_id, cover_raw)
             return
 
         if self._is_sensor_unknown(cover_raw, "lock_sensor"):
@@ -379,4 +364,4 @@ class WindMixin:
             _LOGGER.warning("Wind sensor unavailable, keeping current protection state")
             return
         self._check_wind_protection()
-        self._schedule_refresh()
+        self._request_refresh()

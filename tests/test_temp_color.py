@@ -26,7 +26,7 @@ class TestTempColorSetting:
         assert "temp_color_thermometer" in GLOBAL_SETTING_KEYS
         await storage.async_import_data({"covers": {}, "temp_color_thermometer": "true"})
         assert storage.temp_color_thermometer is True
-        assert storage.get_raw_data()["temp_color_thermometer"] is True
+        assert storage._data["temp_color_thermometer"] is True
 
     @pytest.mark.asyncio
     async def test_ws_update(self) -> None:

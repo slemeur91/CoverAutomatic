@@ -61,7 +61,7 @@ class TestWhileStopping:
             "entity_id": "media_player.apple_tv",
             "old_state": MockState("playing"), "new_state": MockState("off"),
         })
-        with patch.object(coordinator, "_schedule_refresh") as refresh:
+        with patch.object(coordinator, "_request_refresh") as refresh:
             coordinator._async_on_state_change(event)
         refresh.assert_not_called()
 

@@ -15,6 +15,7 @@ from .const import (
 )
 from .coordinator_common import (
     _UNUSABLE_STATES,
+    MANUAL_OVERRIDE_TOLERANCE,
 )
 from .models import CoverStatus
 
@@ -25,10 +26,19 @@ _LOGGER = logging.getLogger(__package__ + ".coordinator")
 class ContactsMixin:
     """Window sensors: lock, venting, unknown or missing sensors."""
 
+    def _expect_protective_move(self, entity_id: str, raw_position: int) -> None:
+        """Register a move commanded by a protection (lock, vent, wind).
+
+        Its end must not be read as a manual move, also when the protection
+        ends while the cover is still travelling (pending settle, see
+        _sync_expected_after_protective_exit).
+        """
+        self._last_positions[entity_id] = raw_position
+        self._last_command_time[entity_id] = common.time_mod.monotonic()
+        self._pending_settle.add(entity_id)
+
     def _lock_open_window(self, entity_id: str, cover_raw: dict[str, Any]) -> None:
         """Lock a cover whose window is open (lock position, or held in place)."""
-        if self._cover_states.get(entity_id) == CoverStatus.LOCKED:
-            return
         lock_pos = self._cover_val(cover_raw, "lock_position")
         current = self._get_current_position(entity_id)
         if self._lock_moves(cover_raw, current, lock_pos):
@@ -37,8 +47,11 @@ class ContactsMixin:
         else:
             if entity_id not in self._pre_lock_states:
                 prev = self._cover_states.get(entity_id, CoverStatus.AUTO)
-                self._pre_lock_states[entity_id] = CoverStatus.AUTO if prev == CoverStatus.PAUSED else prev
+                self._pre_lock_states[entity_id] = (
+                    CoverStatus.AUTO if prev in (CoverStatus.PAUSED, CoverStatus.WIND_PROTECTED) else prev
+                )
             self._lock_in_place(entity_id, cover_raw)
+            self._notify_entities()
 
     def _keeps_lock_sensor_unknown(self, entity_id: str, cover_raw: dict[str, Any]) -> bool:
         """Whether a LOCKED cover must stay locked: its window state is unknown.
@@ -161,23 +174,12 @@ class ContactsMixin:
                 continue
 
             if is_open:
-                lock_pos = self._cover_val(cover_raw, "lock_position")
-                current = self._get_current_position(cover_id)
-                if self._lock_moves(cover_raw, current, lock_pos):
-                    self._lock_cover(cover_id, lock_pos, lock_tilt=self._cover_val(cover_raw, "lock_tilt_position"))
-                else:
-                    if cover_id not in self._pre_lock_states:
-                        prev = self._cover_states.get(cover_id, CoverStatus.AUTO)
-                        self._pre_lock_states[cover_id] = CoverStatus.AUTO if prev == CoverStatus.PAUSED else prev
-                    self._lock_in_place(cover_id, cover_raw)
-                    if self.data is not None:
-                        self.async_set_updated_data(self.data)
+                self._lock_open_window(cover_id, cover_raw)
             elif self._cover_states.get(cover_id) == CoverStatus.LOCKED and self._wind_applies(cover_raw):
                 # Window closed during a storm: back to the wind protection
                 # (this cover only).
                 self._protect_one_from_wind(cover_id, cover_raw)
-                if self.data is not None:
-                    self.async_set_updated_data(self.data)
+                self._notify_entities()
             elif self._cover_states.get(cover_id) == CoverStatus.LOCKED:
                 # Only unlock if vent sensor is also not open
                 if not is_sensor_open_cached(cover_raw, "vent_sensor"):
@@ -189,8 +191,7 @@ class ContactsMixin:
                     self._enter_venting(
                         cover_id, cover_raw, f"window {sensor_id} closed, vent still open"
                     )
-                    if self.data is not None:
-                        self.async_set_updated_data(self.data)
+                    self._notify_entities()
 
         # Handle vent sensor covers (vent open -> min position, automation continues)
         for cover_id in vent_covers:
@@ -219,8 +220,7 @@ class ContactsMixin:
             elif is_open and current_status not in (CoverStatus.LOCKED, CoverStatus.VENTING):
                 # Move up to vent_position if currently below it
                 self._enter_venting(cover_id, cover_raw, f"vent sensor {sensor_id} open")
-                if self.data is not None:
-                    self.async_set_updated_data(self.data)
+                self._notify_entities()
             elif not is_open and current_status == CoverStatus.VENTING:
                 # A PAUSED cover stays PAUSED (pause timer unchanged): the
                 # vent sensor closing is no reason to end a manual pause.
@@ -247,9 +247,8 @@ class ContactsMixin:
                 # cycle re-applies the matching rule even when
                 # min_time_between_changes has not elapsed.
                 self._post_protective_exit.add(cover_id)
-                if self.data is not None:
-                    self.async_set_updated_data(self.data)
-                self._schedule_refresh()
+                self._notify_entities()
+                self._request_refresh()
 
         # Pre-lock statuses may have changed (lock/unlock): persist them now
         # rather than at the next sync cycle.
@@ -304,13 +303,10 @@ class ContactsMixin:
         if current is None or current >= vent_pos:
             self._update_last_position_from_state(entity_id)
             return False
-        inverted = cover_raw.get("inverted", False)
-        actual = (100 - vent_pos) if inverted else vent_pos
-        self._last_positions[entity_id] = self._effective_position(entity_id, actual)
+        actual = self._to_raw(entity_id, cover_raw, vent_pos)
+        self._expect_protective_move(entity_id, actual)
         # The apply cycle does not send it a second time (see _must_send)
-        self._runtime_dict("_vent_sent")[entity_id] = self._last_positions[entity_id]
-        self._last_command_time[entity_id] = common.time_mod.monotonic()
-        self._pending_settle.add(entity_id)
+        self._runtime_dict("_vent_sent")[entity_id] = actual
         self.hass.async_create_task(self._position_call(entity_id, actual))
         vent_tilt = self._cover_val(cover_raw, "vent_tilt_position")
         if (
@@ -318,7 +314,7 @@ class ContactsMixin:
             and not isinstance(vent_tilt, bool)
             and cover_raw.get("supports_tilt", False)
         ):
-            actual_tilt = 100 - vent_tilt if cover_raw.get("inverted_tilt", False) else vent_tilt
+            actual_tilt = self._to_raw_tilt(cover_raw, vent_tilt)
             self._last_tilt_positions[entity_id] = actual_tilt
             self._schedule_tilt(entity_id, actual_tilt, TILT_COMMAND_DELAY)
         return True
@@ -369,29 +365,19 @@ class ContactsMixin:
         self._logbook(i18n.text(self.hass, "locked", position=lock_position), entity_id)
         self.storage.update_cover_status(entity_id, CoverStatus.LOCKED.value, None)
 
-        # Handle inverted covers
-        actual_position = lock_position
-        if cover_raw and cover_raw.get("inverted", False):
-            actual_position = 100 - lock_position
-
+        # The end of this move is no manual override
+        actual_position = self._to_raw(entity_id, cover_raw or {}, lock_position)
         _LOGGER.debug("Locking cover %s at position %s (actual: %s)", entity_id, lock_position, actual_position)
-
-        # Update expected position to prevent false manual override
-        self._last_positions[entity_id] = self._effective_position(entity_id, actual_position)
-
-        self._last_command_time[entity_id] = common.time_mod.monotonic()
+        self._expect_protective_move(entity_id, actual_position)
         self.hass.async_create_task(self._position_call(entity_id, actual_position))
 
         # Send tilt command if supported and configured
         if lock_tilt is not None and cover_raw and cover_raw.get("supports_tilt", False):
-            actual_tilt = lock_tilt
-            if cover_raw.get("inverted_tilt", False):
-                actual_tilt = 100 - lock_tilt
+            actual_tilt = self._to_raw_tilt(cover_raw, lock_tilt)
             self._last_tilt_positions[entity_id] = actual_tilt
             self._schedule_tilt(entity_id, actual_tilt, TILT_COMMAND_DELAY)
 
-        if self.data is not None:
-            self.async_set_updated_data(self.data)
+        self._notify_entities()
 
     def _unlock_cover(self, entity_id: str) -> None:
         """Unlock a cover when its contact sensors are closed (or removed).
@@ -445,12 +431,11 @@ class ContactsMixin:
         # neither a finished lock move nor the stop is taken as manual
         self._sync_expected_after_protective_exit(entity_id)
         if target != CoverStatus.AUTO:
-            if self.data is not None:
-                self.async_set_updated_data(self.data)
+            self._notify_entities()
             return
         # One-shot time-hysteresis bypass for the next apply cycle.
         self._post_protective_exit.add(entity_id)
-        self._schedule_refresh()
+        self._request_refresh()
 
     def _sync_expected_after_protective_exit(self, entity_id: str) -> None:
         """Expected position when a cover leaves LOCKED / VENTING / wind protection.
@@ -463,7 +448,10 @@ class ContactsMixin:
         command a few seconds later, and the cover was paused. While our
         command is still settling, the commanded position is kept instead;
         the post-settle check then syncs to where the cover really stopped.
+        A cover already there is not waited for: its rule applies at once.
         """
+        if self._arrived(entity_id):
+            self._pending_settle.discard(entity_id)
         last_cmd = self._last_command_time.get(entity_id, 0)
         if (
             entity_id in self._pending_settle
@@ -476,6 +464,17 @@ class ContactsMixin:
             )
             return
         self._update_last_position_from_state(entity_id)
+
+    def _arrived(self, entity_id: str) -> bool:
+        """Whether a cover stands still at its expected position."""
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (*_UNUSABLE_STATES, "opening", "closing"):
+            return False
+        position, expected = self._raw_position(state), self._last_positions.get(entity_id)
+        return (
+            position is not None and expected is not None
+            and abs(position - expected) <= MANUAL_OVERRIDE_TOLERANCE
+        )
 
     def _blocked_by_unknown_lock(
         self, entity_id: str, cover_raw: dict[str, Any], raw_target: int, raw_current: int

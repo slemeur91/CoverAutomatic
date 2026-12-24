@@ -31,7 +31,7 @@ from .models import (
     optional_entity_id,
 )
 from .state_check import unknown_states
-from .storage import SETTING_VALIDATORS, settings_cross_error
+from .storage import GLOBAL_SETTING_KEYS, SETTING_VALIDATORS, settings_cross_error
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -175,52 +175,9 @@ def _build_config_response(
         "rules": {k: v.to_dict() for k, v in storage.rules.items()},
         "scenarios": {k: v.to_dict() for k, v in storage.scenarios.items()},
         "settings": {
+            **{key: getattr(storage, key) for key in GLOBAL_SETTING_KEYS if key != "enabled"},
             "active_scenario": storage.active_scenario,
-            "outdoor_temp_sensor": storage.outdoor_temp_sensor,
-            "indoor_temp_sensor": storage.indoor_temp_sensor,
-            "weather_entity": storage.weather_entity,
-            "comfort_temp_min": storage.comfort_temp_min,
-            "comfort_temp_max": storage.comfort_temp_max,
-            "comfort_hysteresis": storage.comfort_hysteresis,
-            "threshold_hysteresis": storage.threshold_hysteresis,
-            "pause_duration": storage.pause_duration,
-            "pause_end_mode": storage.pause_end_mode,
-            "lock_position": storage.lock_position,
-            "vent_position": storage.vent_position,
-            "lock_tilt_position": storage.lock_tilt_position,
-            "vent_tilt_position": storage.vent_tilt_position,
-            "min_position_change": storage.min_position_change,
-            "min_time_between_changes": storage.min_time_between_changes,
-            "house_rotation": storage.house_rotation,
-            "workday_sensor": storage.workday_sensor,
-            "wind_sensor": storage.wind_sensor,
-            "wind_speed_threshold": storage.wind_speed_threshold,
-            "wind_speed_hysteresis": storage.wind_speed_hysteresis,
-            "command_stagger": storage.command_stagger,
-            "solar_sensor": storage.solar_sensor,
-            "solar_threshold": storage.solar_threshold,
-            "solar_hysteresis": storage.solar_hysteresis,
-            "logbook_enabled": storage.logbook_enabled,
-            "update_check_enabled": storage.update_check_enabled,
-            "default_travel_time": storage.default_travel_time,
-            "wind_position": storage.wind_position,
-            "solar_threshold_entity": storage.solar_threshold_entity,
-            "sun_heating_ignore": storage.sun_heating_ignore,
-            "sun_neutral_ignore": storage.sun_neutral_ignore,
-            "preemptive_shading": storage.preemptive_shading,
-            "comfort_temp_min_b": storage.comfort_temp_min_b,
-            "comfort_temp_max_b": storage.comfort_temp_max_b,
-            "comfort_hysteresis_b": storage.comfort_hysteresis_b,
-            "sun_heating_ignore_b": storage.sun_heating_ignore_b,
-            "sun_neutral_ignore_b": storage.sun_neutral_ignore_b,
-            "preemptive_shading_b": storage.preemptive_shading_b,
-            "profile_a_scenarios": storage.profile_a_scenarios,
-            "profile_b_scenarios": storage.profile_b_scenarios,
             "active_profile": storage.active_profile,
-            "temp_color_thermometer": storage.temp_color_thermometer,
-            "pause_resume_on_match": storage.pause_resume_on_match,
-            "rotate_facades_with_house": storage.rotate_facades_with_house,
-            "warn_unknown_states": storage.warn_unknown_states,
         },
     }
     if hass:
@@ -243,6 +200,7 @@ def _build_config_response(
         result["active_rules"] = coordinator.get_active_rules()
         result["live_covers"] = coordinator.get_live_cover_data()
         result["live_facades"] = coordinator.get_live_facade_data()
+        result["sun_times"] = coordinator.get_sun_times()
     return result
 
 
@@ -393,7 +351,8 @@ async def ws_cover_update(
 
     # Sync facade.cover_ids if facade_id changed
     new_facade_id = raw.get("facade_id")
-    if "facade_id" in msg and new_facade_id != old_facade_id:
+    facade_changed = "facade_id" in msg and new_facade_id != old_facade_id
+    if facade_changed:
         _sync_facade_cover_ids(storage, entity_id, new_facade_id, old_facade_id)
 
     # Mirror the auto_enabled toggle through the coordinator's status
@@ -414,11 +373,12 @@ async def ws_cover_update(
     if renamed:
         # Status sensors (cover_name, used by the card) and log names
         coordinator.async_update_listeners()
-    if auto_toggled or wind_toggled:
+    if auto_toggled or wind_toggled or facade_changed:
         # Evaluate now (like cover/resume): the switch, the status sensor and
         # the rule attributes show the new state without waiting for a cycle.
         # A cover excluded from / included in the wind protection during a
-        # storm leaves / takes the wind status right away.
+        # storm leaves / takes the wind status right away; a cover moved to
+        # another facade follows the rules of that facade.
         await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -492,6 +452,7 @@ async def ws_facade_add(
     _sync_cover_facade_ids(storage, facade_id, new_cover_ids)
     await storage.async_save()
     coordinator.async_sync_entities()
+    await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
 
@@ -552,6 +513,7 @@ async def ws_facade_delete(
 
     await storage.async_remove_facade(facade_id)
     coordinator.async_sync_entities()
+    await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
 

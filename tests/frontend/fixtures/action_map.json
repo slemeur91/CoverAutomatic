@@ -2668,6 +2668,7 @@
   "state": [
    "_condPreviewTimer",
    "_expandedRule",
+   "_nowTimer",
    "_previewSeq",
    "_ruleDraft"
   ]
@@ -3158,7 +3159,8 @@
   "dom": true,
   "events": [],
   "state": [
-   "_editingScenario"
+   "_editingScenario",
+   "_nowTimer"
   ]
  },
  "scenario-edit|scenario-icon-pick|click": {

@@ -171,7 +171,7 @@ class TestReload:
         with patch(f"{RELOAD}.er.async_get", return_value=registry), \
                 patch(f"{RELOAD}.RELOAD_GATHER_DELAY", 0), \
                 patch(f"{MOD}.time_mod") as t, \
-                patch.object(coordinator, "_schedule_refresh") as refresh, \
+                patch.object(coordinator, "_request_refresh") as refresh, \
                 patch.object(coordinator, "_logbook") as logbook:
             t.monotonic.return_value = 1120.0
             await coordinator._async_reload_integration("velux1")
@@ -206,7 +206,7 @@ class TestReload:
         mock_hass.config_entries.async_reload.side_effect = RuntimeError("boom")
         with patch(f"{RELOAD}.er.async_get", return_value=registry), \
                 patch(f"{RELOAD}.RELOAD_GATHER_DELAY", 0), \
-                patch.object(coordinator, "_schedule_refresh"), patch.object(coordinator, "_logbook"):
+                patch.object(coordinator, "_request_refresh"), patch.object(coordinator, "_logbook"):
             await coordinator._async_reload_integration("velux1")
         assert coordinator.log_storage.add_entry.call_args.args[3]["key"] == "reload_failed"
         assert coordinator._reload_running == set()

@@ -474,20 +474,6 @@ class TestRuntimeUpdates:
 class TestExportImport:
     """Tests for data export and import."""
 
-    def test_get_raw_data(self, storage) -> None:
-        """Test getting raw data for export."""
-        test_data = {
-            "facades": {"south": {}},
-            "covers": {"cover.test": {}},
-            "rules": {},
-            "scenarios": {},
-            "active_scenario": "everyday",
-        }
-        storage._data = test_data
-
-        result = storage.get_raw_data()
-        assert result == test_data
-        assert result is not storage._data
 
     @pytest.mark.asyncio
     async def test_import_data(self, storage, mock_store) -> None:

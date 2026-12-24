@@ -123,7 +123,7 @@ def coordinator(mock_hass, mock_storage):
         coord.logger = MagicMock()
 
         # Mock parent class methods
-        coord.async_set_updated_data = MagicMock()
+        coord.async_update_listeners = MagicMock()
         coord.async_request_refresh = AsyncMock()
 
         # Create real engine

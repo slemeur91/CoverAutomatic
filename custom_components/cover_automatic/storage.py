@@ -1411,10 +1411,6 @@ class CoverAutomaticStorage:
                     profile.remove(scenario_id)
             await self.async_save()
 
-    def get_raw_data(self) -> dict[str, Any]:
-        """Get raw data (deep copy to prevent race conditions)."""
-        return copy.deepcopy(self._data)
-
     def get_export_data(self) -> dict[str, Any]:
         """Complete configuration for a backup.
 

@@ -246,7 +246,7 @@ class TestGlobalSettings:
         assert storage.sun_heating_ignore is False
         await storage.async_import_data({"covers": {}, "sun_heating_ignore": True})
         assert storage.sun_heating_ignore is True
-        exported = storage.get_raw_data()
+        exported = storage._data
         assert exported["sun_heating_ignore"] is True
 
 

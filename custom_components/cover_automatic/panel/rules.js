@@ -192,8 +192,6 @@ export const RulesMixin = (Base) => class extends Base {
       html += this._renderRuleScenarios(r);
       html += '</div>';
       html += '<div class="rule-meta">';
-      // Real priority, also in a filtered list
-      html += `<span class="priority-badge">#${all.indexOf(r) + 1}</span>`;
       const rg = this._ruleGroups(r);
       html += rg.n > 1
         ? `<span>${this._t("rule_groups_count").replace("{n}", rg.n)}</span>`
@@ -295,34 +293,12 @@ export const RulesMixin = (Base) => class extends Base {
     const rid = this._esc(rule.id);
     const hasTilt = this._ruleUsesTilt(rule.facade_ids || [], rule.cover_ids || [])
       || rule.target_tilt_position != null;
+    const none = !!rule.no_action;
 
     // Name on its own line
     html += `<div class="form-group rule-top-row">
       <span class="rule-inline-label">${this._t("name")}</span>
       <input type="text" class="rule-name-input" value="${this._esc(rule.name)}" data-action="rule-field" data-id="${rid}" data-field="name" maxlength="100" aria-label="${this._esc(this._t("name"))}">
-    </div>`;
-
-    // Action: target position and tilt, or "do nothing" (fields emptied and
-    // greyed, their values kept for unchecking). The tilt only shows when a
-    // cover of the rule can tilt its slats (or a tilt is already set).
-    const none = !!rule.no_action;
-    const off = none ? ` disabled placeholder="—"` : "";
-    html += `<div class="form-group rule-top-row rule-action-row${hasTilt ? "" : " no-tilt"}" data-rule-top="${rid}">
-      <span class="rule-inline-label">${this._t("rule_action")}${this._hintToggle(rule.id, "rule_target_pos_hint")}</span>
-      <span class="rule-top-field">
-        <span class="rule-top-label">${this._t("rule_target_pos")}</span>
-        <input type="number" min="0" max="100" value="${none ? "" : this._num(rule.target_position)}"${off} data-action="rule-field" data-id="${rid}" data-field="target_position" aria-label="${this._esc(this._t("rule_target_pos"))}">
-      </span>
-      <span class="rule-top-field rule-tilt-group"${hasTilt ? "" : " hidden"}>
-        <span class="rule-top-label">${this._t("rule_target_tilt")}</span>
-        <input type="number" min="0" max="100" value="${none ? "" : this._num(rule.target_tilt_position, "")}"${none ? off : ` placeholder="${this._t("none")}"`} data-action="rule-field" data-id="${rid}" data-field="target_tilt_position" aria-label="${this._esc(this._t("rule_target_tilt"))}">
-      </span>
-      <label class="rule-noaction-inline">
-        <input type="checkbox" ${none ? "checked" : ""} data-action="rule-field" data-id="${rid}" data-field="no_action">
-        <span>${this._t("rule_no_action")}</span>
-      </label>
-      ${this._hintPanel(rule.id, "rule_target_pos_hint")}
-      <div class="hint-panel rule-noaction-help" data-rule-noaction-help="${rid}"${none ? "" : " hidden"}>${this._esc(this._t("rule_no_action_hint"))}</div>
     </div>`;
 
     // Scenarios (null = all) and safety switch on one line
@@ -366,11 +342,34 @@ export const RulesMixin = (Base) => class extends Base {
       }).join("")}</div>
     </div>`;
 
+    // Action: target position and tilt, or "do nothing" (fields emptied and
+    // greyed, their values kept for unchecking). The tilt only shows when a
+    // cover of the rule can tilt its slats (or a tilt is already set).
+    const off = none ? ` disabled placeholder="—"` : "";
+    html += `<div class="rule-conditions-label"><span>${this._t("rule_action")}${this._hintToggle(rule.id, "rule_target_pos_hint")}</span></div>
+    <div class="form-group rule-top-row rule-action-row${hasTilt ? "" : " no-tilt"}" data-rule-top="${rid}">
+      <span class="rule-top-field">
+        <span class="rule-top-label">${this._t("rule_target_pos")}</span>
+        <input type="number" min="0" max="100" value="${none ? "" : this._num(rule.target_position)}"${off} data-action="rule-field" data-id="${rid}" data-field="target_position" aria-label="${this._esc(this._t("rule_target_pos"))}">
+      </span>
+      <span class="rule-top-field rule-tilt-group"${hasTilt ? "" : " hidden"}>
+        <span class="rule-top-label">${this._t("rule_target_tilt")}</span>
+        <input type="number" min="0" max="100" value="${none ? "" : this._num(rule.target_tilt_position, "")}"${none ? off : ` placeholder="${this._t("none")}"`} data-action="rule-field" data-id="${rid}" data-field="target_tilt_position" aria-label="${this._esc(this._t("rule_target_tilt"))}">
+      </span>
+      <label class="rule-noaction-inline">
+        <input type="checkbox" ${none ? "checked" : ""} data-action="rule-field" data-id="${rid}" data-field="no_action">
+        <span>${this._t("rule_no_action")}</span>
+      </label>
+      ${this._hintPanel(rule.id, "rule_target_pos_hint")}
+      <div class="hint-panel rule-noaction-help" data-rule-noaction-help="${rid}"${none ? "" : " hidden"}>${this._esc(this._t("rule_no_action_hint"))}</div>
+    </div>`;
+
     // Conditions, organised in groups
     const condCount = (rule.conditions || []).length;
     const allCollapsed = condCount > 0 && rule.conditions.every((_, i) => this._isCondCollapsed(rule.id, i));
     html += `<div class="rule-conditions-label"><span>${this._t("rule_conditions")}</span>${condCount > 1
       ? `<button class="cond-collapse-all" data-action="rule-cond-collapse-all" data-rule="${this._esc(rule.id)}">${this._t(allCollapsed ? "cond_expand_all" : "cond_collapse_all")}</button>` : ""}</div>`;
+    html += this._renderRuleTimeline(rule);
     html += this._renderConditionGroups(rule);
 
     // Save button
@@ -789,6 +788,7 @@ export const RulesMixin = (Base) => class extends Base {
     if (!buttons.length) return;
     const usable = !this._ruleSaving && this._ruleDraftDirty();
     for (const btn of buttons) btn.disabled = !usable;
+    this._refreshRuleTimeline();
   }
 
   // Cancel: back to the saved rule, editor kept open (after confirmation)

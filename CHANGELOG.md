@@ -5,6 +5,25 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.9.0] - 2026-12-24
+
+### Added
+
+- Time bars: the rule editor shows today's timeline of the conditions that follow the clock or the sun (time range, dawn, sunrise, sunset, dusk with their offsets, sun on the facade) and the resulting hours of the rule, with a line for the current time. Each scenario card shows one bar per rule that has such a condition, in priority order. A pale bar also depends on the covers or the other conditions. The bars follow the edits before saving. Display only: the rules work as before.
+
+### Changed
+
+- Covers list: "Re-arm all" is now on the right, next to "Send positions again" (re-arm first), instead of after "Add covers".
+- Rule editor: the action (target position, tilt, "Do nothing") now comes just before the conditions, after the scenarios, facades and covers. A blue bar and title separate the "Action" and "Conditions" sections, and the condition blocks have a darker background so they stand out.
+- Rules tab and scenario cards: the "#1", "#2"… numbers are removed, the rules are already listed in priority order.
+- Changes are taken into account at once: a sensor change, the "resume" services, the automation switches and a cover moved to another facade no longer wait for the next calculation (up to 10 seconds). The rules are still evaluated every 10 seconds, now with Home Assistant's own timer instead of each calculation requesting the next one.
+- Simpler code: one place for the real position sent to a cover (inverted, open/close only) and for locking a cover on an open window; unused texts, styles and functions removed.
+
+### Fixed
+
+- Window closed (or wind protection ended) while the cover was still moving to its protective position: the end of that move was taken for a manual command and the cover was paused.
+- A sensor reporting "nan" or "inf" is now an unreadable value: a condition with NOT was met.
+
 ## [2.8.4] - 2026-12-15
 
 ### Fixed

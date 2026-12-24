@@ -123,6 +123,24 @@ def get_dusk_time(hass: HomeAssistant) -> float | None:
     return get_sun_event_time(hass, SUN_EVENT_DUSK)
 
 
+def get_sun_times(hass: HomeAssistant) -> dict[str, int | None]:
+    """Today's sun events, in minutes since local midnight (wall clock).
+
+    For the time bars of the panel. None when the event does not happen
+    today; above 1440 when it falls after midnight (dusk at high latitudes).
+    """
+    today = dt_util.now().date()
+    times: dict[str, int | None] = {}
+    for event in (SUN_EVENT_DAWN, SUN_EVENT_SUNRISE, SUN_EVENT_SUNSET, SUN_EVENT_DUSK):
+        timestamp = get_sun_event_time(hass, event)
+        if timestamp is None:
+            times[event] = None
+            continue
+        local = dt_util.as_local(dt_util.utc_from_timestamp(timestamp))
+        times[event] = (local.date() - today).days * 1440 + local.hour * 60 + local.minute
+    return times
+
+
 # Facade sun times: coarse scan of the local day, then bisection at each edge
 _SCAN_STEP = timedelta(minutes=5)
 _BOUNDARY_PRECISION = timedelta(seconds=15)

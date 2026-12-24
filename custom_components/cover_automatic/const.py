@@ -6,7 +6,7 @@ from homeassistant.components.cover import CoverEntityFeature
 DOMAIN: Final = "cover_automatic"
 
 # Defaults
-DEFAULT_SCAN_INTERVAL: Final = 60  # seconds
+DEFAULT_SCAN_INTERVAL: Final = 10  # seconds
 
 # Facade azimuth ranges
 FACADE_PRESETS: Final = {

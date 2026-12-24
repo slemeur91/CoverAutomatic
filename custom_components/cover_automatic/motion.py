@@ -15,7 +15,6 @@ from .coordinator_common import (
     MAX_TRAVEL_GROWTH,
     MIN_MEASURED_DISTANCE,
     SETTLE_TIME,
-    STARTUP_GRACE_PERIOD,
     TRAVEL_TIME_MARGIN,
 )
 from .models import CoverStatus
@@ -76,7 +75,7 @@ class MotionMixin:
 
         # Ignore during startup grace period (device reconnection can report
         # positions that differ from HA's persisted state)
-        if (common.time_mod.monotonic() - self._startup_time) < STARTUP_GRACE_PERIOD:
+        if self._in_startup_grace():
             return
 
         # Ignore manual overrides during wind protection
@@ -263,9 +262,7 @@ class MotionMixin:
             vent_min = self._cover_val(cover_raw, "vent_position")
             if isinstance(vent_min, (int, float)) and not isinstance(vent_min, bool):
                 target = max(target, int(vent_min))
-        if cover_raw.get("inverted", False):
-            target = 100 - target
-        return self._effective_position(entity_id, target)
+        return self._to_raw(entity_id, cover_raw, target)
 
     def _resend_if_lost(self, entity_id: str, current: int) -> bool:
         """Resend a position command the cover did not react to at all.

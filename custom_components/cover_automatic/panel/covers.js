@@ -270,7 +270,7 @@ export const CoversMixin = (Base) => class extends Base {
     } else {
       const add = available.length > 0
         ? `<button class="btn btn-sm" data-action="cover-add-start">+ ${this._t("cover_add")}</button>` : "";
-      html += `<div class="mb-12 covers-toolbar">${add}${this._rearmAllHtml()}${this._resendAllHtml()}</div>`;
+      html += `<div class="mb-12 covers-toolbar">${add}<span class="covers-toolbar-end">${this._rearmAllHtml()}${this._resendAllHtml()}</span></div>`;
     }
 
     if (entries.length === 0 && !this._addingCover) {
@@ -546,6 +546,7 @@ export const CoversMixin = (Base) => class extends Base {
       if (result) {
         if (result.live_covers) this._config.live_covers = result.live_covers;
         if (result.live_facades) this._config.live_facades = result.live_facades;
+        if (result.sun_times) this._config.sun_times = result.sun_times;
         if (result.active_rules) this._config.active_rules = result.active_rules;
         if (result.covers) this._config.covers = result.covers;
         this._updateLiveCells();

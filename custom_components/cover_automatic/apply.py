@@ -75,6 +75,20 @@ class ApplyMixin:
             return position
         return 100 if position >= 50 else 0
 
+    def _to_raw(self, entity_id: str, cover_raw: dict[str, Any], position: int) -> int:
+        """Raw position the cover reaches for a position on the rules' scale.
+
+        Inverted covers are mirrored; open/close-only covers reach 0 or 100.
+        """
+        if cover_raw.get("inverted", False):
+            position = 100 - position
+        return self._effective_position(entity_id, position)
+
+    @staticmethod
+    def _to_raw_tilt(cover_raw: dict[str, Any], tilt: int) -> int:
+        """Raw tilt for a tilt on the rules' scale (inverted slats mirrored)."""
+        return 100 - tilt if cover_raw.get("inverted_tilt", False) else tilt
+
     def _end_stop_by_command(self, entity_id: str, position: int) -> bool:
         """Whether open_cover / close_cover replaces a raw 100 % / 0 % position.
 
@@ -208,12 +222,10 @@ class ApplyMixin:
                     target = vent_min
                     _LOGGER.debug("[%s] VENTING: clamped %d%% -> %d%% (vent min)", entity_id, original_target, target)
 
-            # Handle inverted covers (100% = closed)
-            if cover_raw.get("inverted", False):
-                target = 100 - target
-            # Open/close-only covers reach 0 or 100 only: compare with that,
-            # otherwise an intermediate target is re-commanded every cycle.
-            target = self._effective_position(entity_id, target)
+            # Raw position from here on. Open/close-only covers: compare with
+            # 0 or 100, otherwise an intermediate target is re-commanded
+            # every cycle.
+            target = self._to_raw(entity_id, cover_raw, target)
             # Cover not reporting its real position (option) or resend asked:
             # command it even if it seems to be in place
             order = (cover_data.get("matching_rule_id"), target)
@@ -449,7 +461,7 @@ class ApplyMixin:
             return
         if not (cover_raw.get("supports_tilt", False) and self._supports_tilt(entity_id)):
             return
-        actual_tilt = 100 - target_tilt if cover_raw.get("inverted_tilt", False) else target_tilt
+        actual_tilt = self._to_raw_tilt(cover_raw, target_tilt)
         last_tilt = self._last_tilt_positions.get(entity_id)
         # Always re-send after a position move: most venetian blind
         # actuators reset the slat angle while travelling, so an

@@ -64,19 +64,21 @@ export const ScenariosMixin = (Base) => class extends Base {
         </div>
       </div>`;
 
+    html += this._renderScenarioTimeline(sc, ruleEntries, isActive);
+
     // Rules list with enabled/disabled toggles
     html += '<div class="sc-rules">';
     if (ruleEntries.length === 0) {
       html += `<div class="scenario-no-rules">${this._t(Object.keys(rules || {}).length ? "scenario_no_member_rules" : "scenario_no_rules")}</div>`;
     } else {
-      for (const [ri, r] of ruleEntries.entries()) {
+      for (const r of ruleEntries) {
         const disabled = (sc.rules_disabled || []).includes(r.id);
         // A rule switched off in the Rules tab never runs, whatever the
         // scenario says: show it greyed out. Its scenario toggle stays usable
         // and takes effect once the rule is enabled again.
         const ruleOff = r.enabled === false;
         html += `<div class="sc-rule-row${ruleOff ? " sc-rule-off" : ""}"${ruleOff ? ` title="${this._esc(this._t("scenario_rule_off_hint"))}"` : ""}>
-          <span class="sc-rule-label"><span class="priority-badge">#${ri + 1}</span><span${disabled ? ' class="sc-rule-disabled"' : ""}>${this._esc(r.name)}</span>${r.safety ? `<span class="rule-safety-badge" title="${this._esc(this._t("rule_safety"))}">${this._lucideIcon("shield", 12)}${this._esc(this._t("rule_safety_badge"))}</span>` : ""}${ruleOff ? `<span class="sc-rule-off-badge">${this._esc(this._t("scenario_rule_off"))}</span>` : ""}</span>
+          <span class="sc-rule-label"><span${disabled ? ' class="sc-rule-disabled"' : ""}>${this._esc(r.name)}</span>${r.safety ? `<span class="rule-safety-badge" title="${this._esc(this._t("rule_safety"))}">${this._lucideIcon("shield", 12)}${this._esc(this._t("rule_safety_badge"))}</span>` : ""}${ruleOff ? `<span class="sc-rule-off-badge">${this._esc(this._t("scenario_rule_off"))}</span>` : ""}</span>
           <label class="toggle">
             <input type="checkbox" ${!disabled ? "checked" : ""} data-action="scenario-rule-toggle" data-scenario="${this._esc(sc.id)}" data-rule="${this._esc(r.id)}">
             <span class="toggle-slider"></span>

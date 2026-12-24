@@ -235,7 +235,7 @@ class TestScheduleRefresh:
     def test_task_owned_by_entry(self, coordinator, mock_hass) -> None:
         entry = MagicMock()
         coordinator.config_entry = entry
-        coordinator._schedule_refresh()
+        coordinator._request_refresh()
         entry.async_create_background_task.assert_called_once()
         assert entry.async_create_background_task.call_args.args[0] is mock_hass
         entry.async_create_background_task.call_args.args[1].close()
@@ -243,7 +243,7 @@ class TestScheduleRefresh:
 
     def test_without_entry(self, coordinator, mock_hass) -> None:
         coordinator.config_entry = None
-        coordinator._schedule_refresh()
+        coordinator._request_refresh()
         mock_hass.async_create_task.assert_called_once()
         mock_hass.async_create_task.call_args.args[0].close()
 

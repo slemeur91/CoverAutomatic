@@ -1,6 +1,6 @@
 """Evaluate the rules again right when a time condition may change.
 
-The rules are evaluated every scan (60 s) and when a tracked entity
+The rules are evaluated every scan (10 s) and when a tracked entity
 changes. A condition that only depends on the clock ("from 06:00",
 "after sunset +30", the end of a stability duration) would otherwise take
 effect up to a scan late. After every cycle, a single callback is set at
@@ -37,7 +37,7 @@ class TimeChangeMixin:
         engine: RuleEngine
         _ha_stopping: bool
 
-        def _schedule_refresh(self) -> None: ...
+        def _request_refresh(self) -> None: ...
 
     # Cancels the pending callback (a single one at a time)
     _unsub_time_change: Any = None
@@ -53,14 +53,14 @@ class TimeChangeMixin:
             self._unsub_time_change = async_track_point_in_utc_time(
                 self.hass, self._async_on_time_change, when
             )
-        except Exception:  # noqa: BLE001 -- never block the cycle: the 60 s scan still runs
+        except Exception:  # noqa: BLE001 -- never block the cycle: the periodic scan still runs
             _LOGGER.exception("Failed to schedule the next time condition change")
 
     @callback
     def _async_on_time_change(self, _now: Any) -> None:
         self._unsub_time_change = None
         if not self._ha_stopping:
-            self._schedule_refresh()
+            self._request_refresh()
 
     def _cancel_time_change(self) -> None:
         if self._unsub_time_change:

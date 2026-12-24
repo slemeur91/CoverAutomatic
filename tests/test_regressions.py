@@ -137,7 +137,7 @@ class TestImportGlobals:
     @pytest.mark.asyncio
     async def test_export_import_roundtrip_keeps_defaults(self, storage) -> None:
         await storage.async_load()
-        await storage.async_import_data(storage.get_raw_data())
+        await storage.async_import_data(storage._data)
 
         assert storage.enabled is True
         assert storage.min_position_change == 5

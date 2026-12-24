@@ -134,7 +134,7 @@ class TestRearm:
         coord._latched()[SALON] = "feu"
         coord._cover_states[SALON] = CoverStatus.PAUSED
         coord.data = {"covers": {SALON: {"rearm_blocked": False}}}
-        with patch.object(coord, "_schedule_refresh") as refresh:
+        with patch.object(coord, "_request_refresh") as refresh:
             result = coord.rearm([SALON])
         assert result == {"rearmed": [SALON], "refused": []}
         assert coord._latched() == {}
@@ -146,7 +146,7 @@ class TestRearm:
         coord._latched()[SALON] = "feu"
         mock_storage.get_cover_raw.return_value = {"auto_enabled": False}
         coord.data = {"covers": {}}
-        with patch.object(coord, "_schedule_refresh"):
+        with patch.object(coord, "_request_refresh"):
             coord.rearm()
         assert coord._cover_states[SALON] == CoverStatus.MANUAL
 
@@ -154,7 +154,7 @@ class TestRearm:
         coord._latched()[SALON] = "feu"
         coord._cover_states[SALON] = CoverStatus.LOCKED
         coord.data = {"covers": {}}
-        with patch.object(coord, "_schedule_refresh"):
+        with patch.object(coord, "_request_refresh"):
             coord.rearm()
         assert coord._cover_states[SALON] == CoverStatus.LOCKED
         assert coord._latched() == {}
@@ -162,7 +162,7 @@ class TestRearm:
     def test_only_listed_covers(self, coord) -> None:
         coord._latched().update({SALON: "feu", BUREAU: "feu"})
         coord.data = {"covers": {}}
-        with patch.object(coord, "_schedule_refresh"):
+        with patch.object(coord, "_request_refresh"):
             assert coord.rearm([BUREAU, "cover.unknown"])["rearmed"] == [BUREAU]
         assert coord._latched() == {SALON: "feu"}
 

@@ -49,7 +49,7 @@ def coord(coordinator, mock_storage):
     mock_storage.pause_duration = 10
     mock_storage.pause_end_mode = "duration"
     mock_storage.rules = {}
-    coordinator.async_set_updated_data = MagicMock()
+    coordinator.async_update_listeners = MagicMock()
     coordinator._update_last_position_from_state = MagicMock()
     coordinator._logbook = MagicMock()
     coordinator._paused_at = {}

@@ -42,7 +42,7 @@ from .resend import ResendMixin
 from .state_check import StateCheckMixin
 from .status import StatusMixin
 from .storage import ActivityLogStorage, CoverAutomaticStorage
-from .sun import get_facade_sun_times, is_sun_on_facade
+from .sun import get_facade_sun_times, get_sun_times, is_sun_on_facade
 from .time_change import TimeChangeMixin
 from .tracking import TrackingMixin
 from .wind import WindMixin
@@ -470,6 +470,14 @@ class CoverAutomaticCoordinator(
             "sun_exit": sun_exit,
         }
 
+    def get_sun_times(self) -> dict[str, int | None]:
+        """Today's sun events for the panel (empty when they cannot be computed)."""
+        try:
+            return get_sun_times(self.hass)
+        except Exception:  # noqa: BLE001 -- display only
+            _LOGGER.debug("Sun events unavailable", exc_info=True)
+            return {}
+
     def get_live_facade_data(self) -> dict[str, dict[str, Any]]:
         """Get live runtime data for facades (sun on facade)."""
         if self.data:
@@ -521,8 +529,12 @@ class CoverAutomaticCoordinator(
         )
 
     @callback
-    def _schedule_refresh(self) -> None:
+    def _request_refresh(self) -> None:
         """Request a debounced refresh from a callback.
+
+        Not named _schedule_refresh: that is the method the base class uses to
+        arm its periodic timer. Overriding it made every cycle ask for the
+        next one, and changes wait for the debouncer's cooldown.
 
         The task belongs to the config entry, so it is cancelled on unload
         instead of outliving the coordinator.
@@ -534,6 +546,16 @@ class CoverAutomaticCoordinator(
         entry.async_create_background_task(
             self.hass, self.async_request_refresh(), f"{DOMAIN}_refresh"
         )
+
+    @callback
+    def _notify_entities(self) -> None:
+        """Show a status change in the entities and the panel right away.
+
+        Listeners only: async_set_updated_data would also cancel a refresh
+        already requested (a rule change would wait for the next cycle).
+        """
+        if self.data is not None:
+            self.async_update_listeners()
 
     async def _async_update_data(self) -> dict[str, Any]:  # noqa: C901 -- complexity 15, to reduce (see CHANGELOG 2.1.3)
         """Update data and evaluate rules."""
@@ -572,7 +594,7 @@ class CoverAutomaticCoordinator(
             result["facades"][facade_id] = self._facade_live(facade_id, facade)
 
         # Safety takeovers/releases only act once commands may be sent
-        in_grace = (common.time_mod.monotonic() - self._startup_time) < STARTUP_GRACE_PERIOD
+        in_grace = self._in_startup_grace()
 
         for entity_id, cover in self.storage.covers.items():
             status = self.get_cover_status(entity_id)

@@ -139,6 +139,8 @@ async def _handle_resume(hass: HomeAssistant, call: ServiceCall) -> None:
     for entry_data in _get_entries(hass).values():
         if entity_id in entry_data.coordinator.storage.covers:
             entry_data.coordinator.resume_cover(entity_id)
+            # Back to its rule at once, not at the next cycle
+            await entry_data.coordinator.async_request_refresh()
             break
 
 
@@ -154,6 +156,7 @@ async def _handle_resume_all(hass: HomeAssistant, call: ServiceCall) -> None:
     for entry_data in _get_entries(hass).values():
         for entity_id in entry_data.coordinator.storage.covers:
             entry_data.coordinator.resume_cover(entity_id)
+        await entry_data.coordinator.async_request_refresh()
 
 
 async def _handle_rearm(hass: HomeAssistant, call: ServiceCall) -> None:

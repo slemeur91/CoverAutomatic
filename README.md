@@ -171,6 +171,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   Chaque règle est encadrée avec son éditeur, comme une carte de scénario : cadre vert quand elle l'emporte, bleu
   quand elle est ouverte. Sous le champ entité des conditions « L'état est » et « Valeur numérique », le nom
   de l'entité et son état actuel (« Entité introuvable » en orange si elle n'existe pas).
+- **Barres de temps** : dans l'éditeur de règle et sur chaque scénario, les heures du jour où les règles s'appliquent
+  (heures fixes, aube, lever, coucher, crépuscule, soleil sur la façade).
 - **Onglet Scénarios** : règles listées par priorité, règles désactivées grisées, badge « Sécurité ».
 - **Journal** filtrable par volet et par type (dont les changements de scénario), avec un bouton depuis la fiche du volet.
 - **Mobile** : en-tête de la fiche accessible sous l'encoche, libellés courts, défilement et saisie conservés.
@@ -617,13 +619,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.8.4
+2.9.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.8.4 (2026-12-15), basée sur la version d'origine
+Dernière version : v2.9.0 (2026-12-24), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

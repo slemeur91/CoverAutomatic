@@ -206,6 +206,7 @@ class TestPauseResumeServices:
         call = MagicMock()
         call.data = {"entity_id": "cover.test"}
 
+        coordinator.async_request_refresh = AsyncMock()
         await handlers["resume"](call)
 
         coordinator.resume_cover.assert_called_once_with("cover.test")
@@ -518,6 +519,7 @@ class TestPauseAllResumeAllServices:
         call = MagicMock()
         call.data = {}
 
+        coordinator.async_request_refresh = AsyncMock()
         await handlers["resume_all"](call)
 
         assert coordinator.resume_cover.call_count == 2

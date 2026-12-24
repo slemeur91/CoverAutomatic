@@ -140,6 +140,7 @@ export class PanelCore extends HTMLElement {
       this._subscribeUpdates();
       if (this._activeTab === "covers") this._startLiveRefresh();
       if (this._activeTab === "rules" && this._expandedRule) this._startCondPreview();
+      this._syncNowTimer();
     }
   }
 
@@ -148,6 +149,7 @@ export class PanelCore extends HTMLElement {
     window.removeEventListener("beforeunload", this._beforeUnloadListener);
     this._stopLiveRefresh();
     this._stopCondPreview();
+    this._syncNowTimer();
     this._unsubscribeUpdates();
     this._removeHouseDragListeners();
     // Send pending debounced cover edits now instead of dropping them.
@@ -480,6 +482,7 @@ export class PanelCore extends HTMLElement {
     this._syncSettingsRadios();
     this._settingsDomStale = false;
     this._refreshDeps();
+    this._syncNowTimer();
   }
 
   _patchInfoBar(shell) {

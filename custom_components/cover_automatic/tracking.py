@@ -181,7 +181,7 @@ class TrackingMixin:
             self._handle_cover_state_change(entity_id, old_state, new_state)
             # A managed cover may also feed a rule condition
             if self._is_rule_entity(entity_id):
-                self._schedule_refresh()
+                self._request_refresh()
         elif entity_id == self.storage.wind_sensor:
             self._handle_wind_sensor_change(new_state)
         else:
@@ -192,9 +192,9 @@ class TrackingMixin:
                 )
                 # The same entity may also feed a rule condition
                 if self._is_rule_entity(entity_id):
-                    self._schedule_refresh()
+                    self._request_refresh()
             else:
-                self._schedule_refresh()
+                self._request_refresh()
 
     def _is_rule_entity(self, entity_id: str) -> bool:
         """Return True if a rule condition references this entity."""

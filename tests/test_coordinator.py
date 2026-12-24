@@ -119,7 +119,7 @@ def coordinator(mock_hass, mock_storage):
         coord._debounced_refresh = MagicMock()
         coord._listeners = {}
         coord.last_update_success = True
-        coord.async_set_updated_data = MagicMock()
+        coord.async_update_listeners = MagicMock()
         coord._unsub_update_listener = None
         coord.async_add_listener = MagicMock(return_value=MagicMock())
         return coord
@@ -301,7 +301,7 @@ class TestCoverStatus:
         mock_storage.update_cover_status.assert_called_with(
             "cover.test", CoverStatus.AUTO.value, None
         )
-        coordinator.async_set_updated_data.assert_called_once()
+        coordinator.async_update_listeners.assert_called_once()
 
     def test_resume_cover_nonexistent_no_op(self, coordinator, mock_storage) -> None:
         """Test resuming a nonexistent cover does nothing."""
@@ -311,7 +311,7 @@ class TestCoverStatus:
 
         assert "cover.nonexistent" not in coordinator._cover_states
         mock_storage.update_cover_status.assert_not_called()
-        coordinator.async_set_updated_data.assert_not_called()
+        coordinator.async_update_listeners.assert_not_called()
 
 
 class TestContactSensorHandling:
@@ -2365,7 +2365,7 @@ class TestVentSensorWithTilt:
         # Lock closed but vent still open -> switches to VENTING
         assert coordinator._cover_states["cover.test"] == CoverStatus.VENTING
         # Must update UI
-        coordinator.async_set_updated_data.assert_called()
+        coordinator.async_update_listeners.assert_called()
 
     def test_lock_to_vent_moves_cover_if_below_vent_position(
         self, coordinator, mock_hass, mock_storage

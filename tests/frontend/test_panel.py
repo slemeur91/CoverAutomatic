@@ -1,6 +1,8 @@
 """Panel smoke tests: every tab renders, main edits send the right WebSocket messages."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 TABS = ["covers", "facades", "rules", "scenarios", "settings", "log"]
@@ -202,7 +204,14 @@ def test_toolbar_without_covers_to_add(mount) -> None:
     assert m.root('[data-action="covers-resend-all"]').is_visible()
     assert m.root('[data-action="covers-rearm-all"]').is_visible()
     resend, bar = m.root('[data-action="covers-resend-all"]').bounding_box(), m.root(".covers-toolbar").bounding_box()
+    rearm = m.root('[data-action="covers-rearm-all"]').bounding_box()
+    # Grouped on the right: re-arm, then resend at the far right
     assert abs((resend["x"] + resend["width"]) - (bar["x"] + bar["width"])) < 2
+    assert 0 < resend["x"] - (rearm["x"] + rearm["width"]) < 20
+    # Re-arm alone: also on the right
+    m.js(f"""(() => {{ const el = window.__el; el._config.covers['{SALON}'].always_send = false; el._render(); }})()""")
+    rearm = m.root('[data-action="covers-rearm-all"]').bounding_box()
+    assert abs((rearm["x"] + rearm["width"]) - (bar["x"] + bar["width"])) < 2
     # Nothing to show: the empty toolbar takes no room
     m.js(f"""(() => {{ const el = window.__el; el._config.covers['{SALON}'].always_send = false;
       el._config.live_covers['{SALON}'].safety_latched = null; el._render(); }})()""")
@@ -409,7 +418,7 @@ def test_rule_do_nothing(mount) -> None:
     sel = lambda f: f'[data-action="rule-field"][data-id="fermer_tout"][data-field="{f}"]'  # noqa: E731
     pos = m.root(sel("target_position"))
     before = pos.input_value()
-    assert "Action" in m.js("window.__el.shadowRoot.querySelector('[data-rule-top=\"fermer_tout\"]').textContent")
+    assert "Action" in m.js("window.__el.shadowRoot.querySelector('[data-rule-top=\"fermer_tout\"]').previousElementSibling.textContent")
     m.root(sel("no_action")).check()
     m.page.wait_for_timeout(100)
     assert pos.is_disabled() and pos.input_value() == ""
@@ -487,6 +496,117 @@ def test_cover_wind_protection_option(mount) -> None:
     total = m.js("Object.keys(window.__el._config.covers).length")
     assert m.root("[data-wind-covers]").inner_text() == (
         f"Volets protégés du vent : {total - 1} sur {total} (option de la fiche de chaque volet, section Automatisation).")
+    assert m.errors() == []
+
+
+def test_rule_editor_sections(mount) -> None:
+    """Name and targets first, then the titled sections: action, conditions."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="fermer_tout"]')
+    tops = [m.root(f".rule-editor.expanded {s}").first.bounding_box()["y"] for s in (
+        ".rule-name-input", '[data-action="rule-scenario-toggle"]', '[data-action="rule-facade-toggle"]',
+        '[data-action="rule-cover-toggle"]', ".rule-conditions-label >> nth=0", ".rule-action-row",
+        ".rule-conditions-label >> nth=1")]
+    assert tops == sorted(tops) and len(set(tops)) == len(tops)
+    titles = m.root(".rule-editor.expanded .rule-conditions-label > span")
+    assert [t.strip().lower() for t in titles.all_inner_texts()] == ["action", "conditions"]
+    # The help button of the title still opens the panel of the action row
+    panel = m.root('.rule-action-row [data-hint-panel="fermer_tout:rule_target_pos_hint"]')
+    assert panel.is_hidden()
+    m.click('.rule-conditions-label [data-hint="fermer_tout:rule_target_pos_hint"]')
+    assert panel.is_visible()
+    assert m.errors() == []
+
+
+def test_rule_timeline(mount) -> None:
+    """Rule editor: today's bars, following the draft; hidden without time condition."""
+    m = mount("fr")
+    m.tab("rules")
+    m.click('.rule-info[data-id="fermer_la_nuit"]')
+    box = m.root('[data-rule-timeline="fermer_la_nuit"]')
+    assert "Active : 00:00–07:39, 19:31–23:59" in box.inner_text()
+    assert "Après le crépuscule (19:31)" in box.inner_text()
+    assert box.locator(".tl-now").count() == 1
+    # Legend behind the info button
+    legend = box.locator(".hint-panel")
+    assert legend.is_hidden()
+    box.locator(".hint-btn").click()
+    assert legend.is_visible()
+    # Follows the draft: NOT, then the offset
+    m.click('[data-action="rule-cond-negate"][data-rule="fermer_la_nuit"]')
+    assert "Active : 07:40–19:30" in box.inner_text()
+    m.click('[data-action="rule-cond-negate"][data-rule="fermer_la_nuit"]')
+    m.click('[data-action="rule-cond-collapse"][data-rule="fermer_la_nuit"]')
+    m.root('[data-action="cond-param"][data-rule="fermer_la_nuit"][data-key="offset"]').fill("15")
+    assert "19:46–23:59" in box.inner_text() and "+15 min (19:46)" in box.inner_text()
+    assert m.ws("cover_automatic/rule/update") == []
+    assert m.errors() == []
+
+
+def test_rule_timeline_other_conditions(mount) -> None:
+    m = mount("fr")
+    m.tab("rules")
+    # Sun on the facades of the covers + an entity state: pale bar only
+    m.click('.rule-info[data-id="fermer_en_ete_etage"]')
+    box = m.root('[data-rule-timeline="fermer_en_ete_etage"]')
+    assert "Selon les volets ou les autres conditions : 08:13–18:57" in box.inner_text()
+    assert box.locator(".tl-rule.tl-maybe").count() == 1 and box.locator(".tl-rule").count() == 1
+    # No condition following the time: no bars
+    m.click('.rule-info[data-id="alerte_meteo"]')
+    assert m.root('[data-rule-timeline="alerte_meteo"]').is_hidden()
+    assert m.errors() == []
+
+
+def test_timeline_windows(mount) -> None:
+    """Same windows as the engine: end minute included, night over midnight, no gap."""
+    m = mount("fr")
+    day = lambda conds, op="and": m.js(f"""(() => {{ const el = window.__el;
+      const d = el._ruleDay({{ id: "x", conditions: {json.dumps(conds)}, group_operators: ["{op}"] }});
+      return d && el._daySegments(d).map(s => [s.from, s.to, s.value]); }})()""")  # noqa: E731
+    between = lambda a, b, **kw: {"type": "time_between", "params": {"start_time": a, "end_time": b}, **kw}  # noqa: E731
+    sun = lambda kind, offset=0, **kw: {"type": kind, "params": {"offset": offset}, **kw}  # noqa: E731
+    state = {"type": "state_is", "params": {"entity_id": "a.b", "state": "on"}}
+    assert day([between("06:00", "22:00")]) == [[360, 1321, True]]
+    assert day([between("22:00", "06:00")]) == [[0, 361, True], [1320, 1440, True]]
+    assert day([between("08:00", "08:00")]) == [[0, 1440, True]]
+    assert day([between("06:00", "22:00", negate=True)]) == [[0, 360, True], [1321, 1440, True]]
+    assert day([between("99:00", "22:00")]) is None and day([state]) is None and day([]) is None
+    assert day([sun("time_after_dawn", 10)]) == [[470, 1171, True]]
+    assert day([sun("time_after_sunset", -30)]) == [[0, 493, True], [1108, 1440, True]]
+    assert day([sun("time_before_sunrise", 20)]) == [[0, 513, True], [1138, 1440, True]]
+    assert day([sun("time_before_dusk", -60)]) == [[460, 1111, True]]
+    assert day([between("06:00", "07:00"), state]) == [[360, 421, "maybe"]]
+    assert day([between("06:00", "07:00"), state], "or") == [[0, 360, "maybe"], [360, 421, True], [421, 1440, "maybe"]]
+    # A closing rule "after dusk +15" extends the daytime window up to it
+    m.js("window.__el._config.rules.fermer_la_nuit.conditions[0].params.offset = 15")
+    assert day([sun("time_after_dawn")]) == [[460, 1186, True]]
+    # Sun events unknown (polar day, older data): not drawn
+    m.js("window.__el._config.sun_times = undefined")
+    assert day([sun("time_after_dawn")]) is None
+    assert m.errors() == []
+
+
+def test_scenario_timeline(mount) -> None:
+    m = mount("fr")
+    m.js("""(() => { const c = window.__el._config; c.settings.active_scenario = "summer";
+      c.scenarios.winter.rules_disabled = ["fermer_la_nuit"]; })()""")
+    m.tab("scenarios")
+    card = lambda sc: m.root(f'.scenario-card:has([data-action="scenario-edit"][data-id="{sc}"])')  # noqa: E731
+    summer = card("summer").locator(".sc-timeline")
+    names = summer.locator(".tl-name").all_inner_texts()
+    assert names == ["Aujourd'hui", "Fermer la Nuit", "Fermer en Eté étage", "Fermer en Eté bas", "Ouvrir le Jour en Eté"]
+    assert "7 autre(s) règle(s) sans horaire" in summer.inner_text()
+    assert summer.locator(".tl-now").count() == 4
+    winter = card("winter").locator(".sc-timeline")
+    assert winter.locator(".tl-now").count() == 0  # only in the active scenario
+    assert winter.locator(".tl-off").count() == 2  # switched off here: hatched
+    assert card("cinema").locator(".sc-timeline").count() == 0
+    # The rules are in order: no number any more
+    assert "#1" not in card("summer").inner_text()
+    m.tab("rules")
+    assert "#1" not in m.root(".rule-row").first.inner_text()
+    assert m.js("!!window.__el._nowTimer") is False
     assert m.errors() == []
 
 
@@ -606,6 +726,10 @@ def test_covers_rearm_buttons(mount) -> None:
     cell = m.root(f'[data-live-status="{SALON}"]')
     assert cell.locator(".status-safety").inner_text().strip() == "Sécurité"
     assert m.root("[data-rearm-all]").inner_text().strip() == "Tout réarmer (1)"
+    # Per-cover button spaced from its "Safety" badge
+    badge = cell.locator(".status-safety").bounding_box()
+    btn = cell.locator('[data-action="cover-rearm"]').bounding_box()
+    assert btn["x"] - (badge["x"] + badge["width"]) >= 4
     cell.locator('[data-action="cover-rearm"]').click()
     m.page.wait_for_timeout(200)
     assert m.ws("cover_automatic/cover/rearm")[-1]["entity_ids"] == [SALON]
