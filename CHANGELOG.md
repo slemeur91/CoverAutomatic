@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.10.0] - 2026-12-26
+
+### Added
+
+- Random delay per scenario (presence simulation): "Random delay (max, in min)" in the scenario editor, 0 to 60, 0 by default (nothing changes). Each time a rule takes over, each cover waits for its own time drawn between 0 and this maximum; the scenario card shows the setting next to the name. If the rule ends before, the cover does not move. Never delayed: safety rules, open windows, venting, wind protection, the return after one of them or after a pause, a scenario change, a rule that takes over because you edited the rules, re-arming and a requested resend.
+
+### Fixed
+
+- Window opened just as the cover started to close: a cover still reported as open was locked "in place" and ended up closed in front of the open window. It is now sent back to its lock position (the option "Keep current position when the window opens" still sends no command).
+- Window tilted while the cover was closing: the cover ended up closed and paused. It now stops at its vent position.
+- Resume (service, switch, card), end of a pause or of a safety rule while the cover was still moving on our command: the end of that move was taken for a manual command and the cover was paused again.
+
 ## [2.9.0] - 2026-12-24
 
 ### Added

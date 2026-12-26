@@ -1356,6 +1356,9 @@ export const PANEL_STYLES = `
   .rule-name { font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .rule-scen { font-size: 11px; font-weight: 400; padding: 1px 7px; border-radius: 999px; color: var(--ca-secondary-text);
     border: 1px solid var(--ca-border); white-space: nowrap; }
+  .sc-delay-label { display: flex; align-items: center; gap: 4px; }
+  .form-group input[type="number"].sc-delay-input { width: 110px; }
+  .sc-delay-input + .hint-panel { margin-top: 8px; }
   .rule-scen-off { text-decoration: line-through; opacity: 0.7; }
   .rule-scen-none { color: var(--ca-warning); border-color: currentColor; }
   .rule-active-dot {

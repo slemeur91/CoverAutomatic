@@ -19,6 +19,7 @@ from .naming import ha_cover_name
 from .models import (
     MAX_CONDITION_GROUPS,
     MAX_PAUSE_MINUTES,
+    MAX_RANDOM_DELAY,
     PAUSE_END_MODES,
     Condition,
     ConditionType,
@@ -373,6 +374,8 @@ async def ws_cover_update(
     if renamed:
         # Status sensors (cover_name, used by the card) and log names
         coordinator.async_update_listeners()
+    if facade_changed:
+        coordinator.apply_edits_at_once()
     if auto_toggled or wind_toggled or facade_changed:
         # Evaluate now (like cover/resume): the switch, the status sensor and
         # the rule attributes show the new state without waiting for a cycle.
@@ -452,6 +455,7 @@ async def ws_facade_add(
     _sync_cover_facade_ids(storage, facade_id, new_cover_ids)
     await storage.async_save()
     coordinator.async_sync_entities()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -494,6 +498,7 @@ async def ws_facade_update(
     # effect now, not at the next periodic refresh.
     coordinator.refresh_state_tracking()
     coordinator.async_sync_entities()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -513,6 +518,7 @@ async def ws_facade_delete(
 
     await storage.async_remove_facade(facade_id)
     coordinator.async_sync_entities()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -574,6 +580,7 @@ async def ws_rule_add(
         await storage.async_save()
     await _async_prepare_ha_conditions(coordinator)
     coordinator.refresh_state_tracking()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -655,6 +662,7 @@ async def ws_rule_update(
     await storage.async_add_rule(updated)
     await _async_prepare_ha_conditions(coordinator)
     coordinator.refresh_state_tracking()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     response = _build_config_response(storage, hass, coordinator)
     if new_id != rule_id:
@@ -677,6 +685,7 @@ async def ws_rule_delete(
 
     await storage.async_remove_rule(rule_id)
     coordinator.refresh_state_tracking()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -710,6 +719,7 @@ async def ws_rule_reorder(
 
     storage._invalidate_cache()
     await storage.async_save()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -755,6 +765,7 @@ async def ws_rule_duplicate(
     await storage.async_duplicate_rule(rule_id, new_id, name)
     await _async_prepare_ha_conditions(coordinator)
     coordinator.refresh_state_tracking()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     response = _build_config_response(storage, hass, coordinator)
     response["new_rule_id"] = new_id
@@ -875,6 +886,7 @@ async def ws_scenario_add(
         name=name,
         icon=msg.get("icon", "mdi:home"),
         rules_disabled=rules_disabled,
+        random_delay=msg.get("random_delay", 0),
     )
     await storage.async_add_scenario(scenario)
     await coordinator.async_request_refresh()
@@ -908,10 +920,13 @@ async def ws_scenario_update(
         name=msg.get("name", existing.name),
         icon=msg.get("icon", existing.icon),
         rules_disabled=msg.get("rules_disabled", existing.rules_disabled),
+        random_delay=msg.get("random_delay", existing.random_delay),
     )
     if msg.get("activate"):
         storage.active_scenario = scenario_id
     await storage.async_add_scenario(updated)
+    if "rules_disabled" in msg:
+        coordinator.apply_edits_at_once()
 
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
@@ -1139,6 +1154,7 @@ async def ws_import_config(
         reconcile()
     coordinator.refresh_state_tracking()
     coordinator.async_sync_entities()
+    coordinator.apply_edits_at_once()
     await coordinator.async_request_refresh()
     connection.send_result(msg["id"], _build_config_response(storage, hass, coordinator))
 
@@ -1371,6 +1387,7 @@ def async_setup_api(
                 vol.Required("name"): str,
                 vol.Optional("icon"): str,
                 vol.Optional("rules_disabled"): [str],
+                vol.Optional("random_delay"): vol.All(int, vol.Range(min=0, max=MAX_RANDOM_DELAY)),
             },
         ),
         (
@@ -1381,6 +1398,7 @@ def async_setup_api(
                 vol.Optional("name"): str,
                 vol.Optional("icon"): str,
                 vol.Optional("rules_disabled"): [str],
+                vol.Optional("random_delay"): vol.All(int, vol.Range(min=0, max=MAX_RANDOM_DELAY)),
                 vol.Optional("activate"): bool,
             },
         ),

@@ -349,7 +349,7 @@ class WindMixin:
         target = self._status_for_automation(CoverStatus.AUTO, cover_raw)
         self._cover_states[entity_id] = target
         self.storage.update_cover_status(entity_id, target.value, None)
-        self._sync_expected_after_protective_exit(entity_id)
+        self._sync_expected_position(entity_id)
         # Like the lock/vent exits: return to the rule right away instead
         # of waiting for min_time_between_changes.
         if target == CoverStatus.AUTO:

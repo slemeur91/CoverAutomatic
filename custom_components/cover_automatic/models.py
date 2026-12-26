@@ -9,6 +9,8 @@ from typing import Any
 
 import voluptuous as vol
 
+from .const import MAX_RANDOM_DELAY
+
 _LOGGER = logging.getLogger(__name__)
 
 # Upper bound on condition groups per rule (keeps the editor readable).
@@ -491,6 +493,8 @@ class Scenario:
     name: str
     icon: str = "mdi:home"
     rules_disabled: list[str] = field(default_factory=list)
+    # Maximum random delay before a new rule moves a cover (minutes, 0 = none)
+    random_delay: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
@@ -499,6 +503,7 @@ class Scenario:
             "name": self.name,
             "icon": self.icon,
             "rules_disabled": self.rules_disabled,
+            "random_delay": self.random_delay,
         }
 
     @classmethod
@@ -509,6 +514,7 @@ class Scenario:
             name=data["name"],
             icon=data.get("icon", "mdi:home"),
             rules_disabled=_str_list(data.get("rules_disabled")),
+            random_delay=_to_int(data.get("random_delay"), 0, lo=0, hi=MAX_RANDOM_DELAY) or 0,
         )
 
 

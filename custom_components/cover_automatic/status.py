@@ -151,7 +151,7 @@ class StatusMixin:
             # The automation takes the cover back (see ResendMixin)
             self._release_order(entity_id)
             # Sync expected position to current to prevent immediate re-pause
-            self._update_last_position_from_state(entity_id)
+            self._sync_expected_position(entity_id)
             self._notify_entities()
 
     def _sync_cover_statuses(self) -> None:  # noqa: C901 -- complexity 19, to reduce (see CHANGELOG 2.1.3)
@@ -251,7 +251,7 @@ class StatusMixin:
                     self._cover_states[entity_id] = CoverStatus.AUTO
                     self.storage.update_cover_status(entity_id, CoverStatus.AUTO.value, None)
                     # Sync expected position to prevent false override after resume
-                    self._update_last_position_from_state(entity_id)
+                    self._sync_expected_position(entity_id)
 
         # Protective state must survive a restart (see _restore_cover_states)
         self._persist_runtime_state()

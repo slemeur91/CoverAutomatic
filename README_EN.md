@@ -170,6 +170,8 @@ V2 gathers all changes made since the original version 1.61.1.
   Each rule is framed together with its editor, like a scenario card: green frame when it wins, blue when it is open.
   Under the entity field of the "State is" and "Numeric value" conditions, the entity name and its current state
   ("Entity not found" in orange when it does not exist).
+- **Random delay per scenario**: each cover waits for a random time (up to 60 min) before it follows a new rule, to
+  spread the moves or simulate presence.
 - **Time bars**: in the rule editor and on each scenario, the hours of the day when the rules apply
   (fixed times, dawn, sunrise, sunset, dusk, sun on the facade).
 - **Scenarios tab**: rules listed by priority, disabled rules greyed out, "Safety" badge.
@@ -558,6 +560,8 @@ Check in this order:
 3. **Active scenario** — only the rules of the active scenario (and not disabled in that scenario) are considered.
 4. **Minimum delay between two moves** — position changes are rate-limited; the move happens
    at a later cycle.
+5. **Random delay of the scenario** — each cover waits up to the maximum set in the Scenarios tab before it follows a
+   new rule.
 
 ### A sun rule does not shade
 
@@ -615,13 +619,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.9.0
+2.10.0
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.9.0 (2026-12-24), based on the original version
+Latest version: v2.10.0 (2026-12-26), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

@@ -158,7 +158,7 @@ class ApplyMixin:
         async with self._apply_lock:
             await self._async_apply_positions_locked()
 
-    async def _async_apply_positions_locked(self) -> None:  # noqa: C901 -- complexity 30, to reduce (see CHANGELOG 2.1.3)
+    async def _async_apply_positions_locked(self) -> None:  # noqa: C901 -- complexity 31, to reduce (see CHANGELOG 2.1.3)
         """Apply calculated positions (caller holds the apply lock)."""
         if not self.data or self._ha_stopping:
             return
@@ -172,6 +172,8 @@ class ApplyMixin:
             status = self._cover_states.get(entity_id, CoverStatus.AUTO)
             # A safety rule also drives paused/manual/wind covers (never LOCKED)
             safety = cover_data.get("safety") is True and status != CoverStatus.LOCKED
+            # New rule in a scenario with a random delay: not applied yet
+            delayed = self._update_random_delay(entity_id, cover_data, status, safety)
             if status not in (CoverStatus.AUTO, CoverStatus.VENTING) and not safety:
                 # A new protective/paused state supersedes a pending
                 # protective-exit bypass -- drop it so it cannot skip the
@@ -238,7 +240,8 @@ class ApplyMixin:
             # waiting for the settle time and misreading the travel.
             expected_before = self._last_positions.get(entity_id)
             own_target_change = (
-                entity_id in self._pending_settle
+                not delayed
+                and entity_id in self._pending_settle
                 and expected_before is not None
                 and self._last_sent_target.get(entity_id) == expected_before
                 and target != expected_before
@@ -305,6 +308,12 @@ class ApplyMixin:
                     )
                     self.pause_cover(cover, details=details)
                     continue
+
+            if delayed:
+                self._hysteresis_info[entity_id] = None
+                self._last_positions[entity_id] = current
+                self._sync_tilt_from_state(entity_id, state)
+                continue
 
             # Window state unknown (lock sensor unavailable, e.g. after a
             # restart): never lower the cover below its lock position.

@@ -271,7 +271,7 @@ class MotionMixin:
         own move (raw positions) most likely never received the command
         (radio/cloud command lost). That is not a manual override: resend
         the command, at most MAX_LOST_COMMAND_RETRIES times, instead of
-        pausing the automation. Returns True when the command was resent.
+        pausing the automation. Returns True when the lost command was handled.
 
         Never resent when the cover moved at all since the command (a user
         counter-order also ends at the start position), when the automation
@@ -302,8 +302,15 @@ class MotionMixin:
         ):
             return False
         cover_raw = self.storage.get_cover_raw(entity_id)
-        if cover_raw is None or self._data_raw_target(entity_id, cover_raw, status) != target:
+        if cover_raw is None:
             return False
+        if self._data_raw_target(entity_id, cover_raw, status) != target:
+            if not self._in_random_delay(entity_id):
+                return False
+            # Lost, and replaced by a rule still waiting for its random delay:
+            # nothing to resend, and not a manual move either
+            self._last_positions[entity_id] = current
+            return True
         if self._blocked_by_unknown_lock(entity_id, cover_raw, target, current):
             return False
         if self._lost_command_retries is None:

@@ -1054,3 +1054,30 @@ def test_condition_entity_name_and_state(mount) -> None:
     assert info.inner_text() == "Domicile · Absent"
     assert m.js("window.__mark === window.__el.shadowRoot.activeElement")
     assert m.errors() == []
+
+
+def test_scenario_random_delay(mount) -> None:
+    m = mount("fr")
+    m.js("window.__el._config.scenarios.vacation.random_delay = 60")
+    m.tab("scenarios")
+    cards = m.root(".scenario-card")
+    assert [t for t in cards.locator(".sc-name").all_inner_texts() if "Délai" in t][0].endswith("Délai 0 à 60 min")
+    assert m.root('.sc-name .rule-scen').count() == 1  # nothing shown at 0
+    m.click('[data-action="scenario-edit"][data-id="vacation"]')
+    field = m.root('[data-scenario-field="random_delay"]')
+    assert field.input_value() == "60"
+    for typed, sent in (("5", 5), ("250", 60), ("", 0)):
+        field.fill(typed)
+        m.click('[data-action="scenario-edit-save"]')
+        assert m.ws("cover_automatic/scenario/update")[-1]["random_delay"] == sent
+        m.click('[data-action="scenario-edit"][data-id="vacation"]')
+    m.click('[data-action="scenario-edit-cancel"]')
+    m.click('[data-action="scenario-add-start"]')
+    m.root('[data-scenario-field="name"]').fill("Test")
+    # Opening the help keeps what was typed
+    m.root('[data-scenario-field="random_delay"]').fill("15")
+    m.click('.sc-delay-label [data-action="hint-toggle"]')
+    assert m.root('[data-hint-panel="scenario-new:scenario_delay_hint"]').is_visible()
+    m.click('[data-action="scenario-add-save"]')
+    assert m.ws("cover_automatic/scenario/add")[-1]["random_delay"] == 15
+    assert m.errors() == []

@@ -37,6 +37,7 @@ from .naming import NamingMixin
 from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .pause import PauseMixin, pause_running
+from .random_delay import RandomDelayMixin
 from .reload import ReloadMixin
 from .resend import ResendMixin
 from .state_check import StateCheckMixin
@@ -56,7 +57,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class CoverAutomaticCoordinator(
     TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ResendMixin, ApplyMixin, StatusMixin,
-    LatchMixin, NamingMixin, PauseMixin, StateCheckMixin, TimeChangeMixin,
+    LatchMixin, NamingMixin, PauseMixin, RandomDelayMixin, StateCheckMixin, TimeChangeMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
@@ -504,6 +505,9 @@ class CoverAutomaticCoordinator(
         previous, self._last_scenario = self._last_scenario, current
         if previous is None or previous == current:
             return
+        # Chosen by the user or an automation: applied without random delay
+        for entity_id in self.storage.covers:
+            self._skip_random_delay(entity_id)
         scenarios = self.storage.scenarios
 
         def name(scenario_id: str) -> str:
@@ -581,6 +585,7 @@ class CoverAutomaticCoordinator(
         # Sync cover statuses from sensors before evaluation
         self._sync_cover_statuses()
         self._log_scenario_change()
+        self._start_delay_cycle()
 
         result: dict[str, Any] = {
             "covers": {},
@@ -776,7 +781,7 @@ class CoverAutomaticCoordinator(
             # The pause is cancelled: the cover returns to normal automation
             self._cover_states[entity_id] = CoverStatus.AUTO
             self.storage.update_cover_status(entity_id, CoverStatus.AUTO.value, None)
-            self._update_last_position_from_state(entity_id)
+            self._sync_expected_position(entity_id)
             self._log(LOG_EVENT_STATUS, entity_id, "paused -> auto",
                       {"key": "status_change", "from": "paused", "to": "auto"})
             released_to = "paused -> auto"

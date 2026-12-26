@@ -56,6 +56,7 @@ export const ScenariosMixin = (Base) => class extends Base {
         <div class="sc-name">
           ${sc.icon ? `<ha-icon icon="${this._esc(sc.icon)}" class="scenario-card-icon"></ha-icon>` : ""}${this._esc(sc.name)}
           ${isActive ? `<span class="chip">${this._t("active")}</span>` : ""}
+          ${sc.random_delay > 0 ? `<span class="rule-scen" title="${this._esc(this._t("scenario_delay"))}">${this._esc(this._t("scenario_delay_badge").replace("{n}", sc.random_delay))}</span>` : ""}
         </div>
         <div class="sc-actions">
           ${!isActive ? `<button class="btn btn-primary btn-sm" data-action="scenario-activate" data-id="${this._esc(sc.id)}">${this._t("activate")}</button>` : ""}
@@ -111,6 +112,20 @@ export const ScenariosMixin = (Base) => class extends Base {
       </details>`;
   }
 
+  // Random delay field, shared by the edit and add forms
+  _renderScenarioDelay(scope, value) {
+    return `<div class="form-group">
+        <label class="sc-delay-label"><span>${this._t("scenario_delay")}</span>${this._hintToggle(scope, "scenario_delay_hint")}</label>
+        <input type="number" class="sc-delay-input" min="0" max="60" step="1" value="${this._esc(value)}" data-scenario-field="random_delay" aria-label="${this._esc(this._t("scenario_delay"))}">
+        ${this._hintPanel(scope, "scenario_delay_hint")}
+      </div>`;
+  }
+
+  _readScenarioDelay(form) {
+    const value = Math.round(Number(form.querySelector('[data-scenario-field="random_delay"]')?.value));
+    return Number.isFinite(value) ? Math.min(60, Math.max(0, value)) : 0;
+  }
+
   _renderScenarioEditForm(sc, rules, isActive) {
     let html = `<div class="inline-form">
       <div class="form-group">
@@ -121,6 +136,7 @@ export const ScenariosMixin = (Base) => class extends Base {
         <label>${this._t("scenario_icon")}</label>
         ${this._renderScenarioIconPicker(sc.icon || "")}
       </div>
+      ${this._renderScenarioDelay("scenario:" + sc.id, sc.random_delay || 0)}
       <div class="form-actions">
         <button class="btn btn-secondary" data-action="scenario-edit-cancel">${this._t("cancel")}</button>
         <button class="btn btn-primary" data-action="scenario-edit-save" data-id="${this._esc(sc.id)}">${this._t("save")}</button>
@@ -139,6 +155,7 @@ export const ScenariosMixin = (Base) => class extends Base {
         <label>${this._t("scenario_icon")}</label>
         ${this._renderScenarioIconPicker("mdi:home")}
       </div>
+      ${this._renderScenarioDelay("scenario-new", 0)}
       <div class="form-actions">
         <button class="btn btn-secondary" data-action="scenario-add-cancel">${this._t("cancel")}</button>
         <button class="btn btn-primary" data-action="scenario-add-save">${this._t("add")}</button>
@@ -219,7 +236,7 @@ export const ScenariosMixin = (Base) => class extends Base {
     if (!name.trim()) return;
     const icon = this._readScenarioIcon(form, "mdi:home");
     try {
-      const result = await this._ws("cover_automatic/scenario/add", { name: name.trim(), icon: icon });
+      const result = await this._ws("cover_automatic/scenario/add", { name: name.trim(), icon: icon, random_delay: this._readScenarioDelay(form) });
       this._addingScenario = false;
       this._updateConfigFromResult(result);
     } catch (e) { console.error(e); this._showError(e); }
@@ -233,7 +250,7 @@ export const ScenariosMixin = (Base) => class extends Base {
     if (!name.trim()) return;
     const icon = this._readScenarioIcon(form, "mdi:home");
     try {
-      const result = await this._ws("cover_automatic/scenario/update", { scenario_id: scenarioId, name: name.trim(), icon: icon });
+      const result = await this._ws("cover_automatic/scenario/update", { scenario_id: scenarioId, name: name.trim(), icon: icon, random_delay: this._readScenarioDelay(form) });
       this._editingScenario = null;
       this._updateConfigFromResult(result);
     } catch (e) { console.error(e); this._showError(e); }

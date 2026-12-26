@@ -3015,6 +3015,14 @@
   ],
   "state": []
  },
+ "scenario-add|hint-toggle|click": {
+  "calls": [],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_openHints"
+  ]
+ },
  "scenario-add|master-toggle|click": {
   "calls": [
    "_onMasterToggle"
@@ -3096,6 +3104,14 @@
    "hass-toggle-menu"
   ],
   "state": []
+ },
+ "scenario-edit|hint-toggle|click": {
+  "calls": [],
+  "dom": true,
+  "events": [],
+  "state": [
+   "_openHints"
+  ]
  },
  "scenario-edit|master-toggle|click": {
   "calls": [

@@ -98,7 +98,7 @@ class PauseMixin:
         self._cover_states[entity_id] = CoverStatus.AUTO
         self.storage.update_cover_status(entity_id, CoverStatus.AUTO.value, None)
         # Sync expected position to prevent false override after resume
-        self._update_last_position_from_state(entity_id)
+        self._sync_expected_position(entity_id)
         self._logbook(i18n.text(self.hass, "resumed_rule_change", rule=rule_name), entity_id)
         return True
 

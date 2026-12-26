@@ -31,7 +31,7 @@ class ContactsMixin:
 
         Its end must not be read as a manual move, also when the protection
         ends while the cover is still travelling (pending settle, see
-        _sync_expected_after_protective_exit).
+        _sync_expected_position).
         """
         self._last_positions[entity_id] = raw_position
         self._last_command_time[entity_id] = common.time_mod.monotonic()
@@ -40,8 +40,13 @@ class ContactsMixin:
     def _lock_open_window(self, entity_id: str, cover_raw: dict[str, Any]) -> None:
         """Lock a cover whose window is open (lock position, or held in place)."""
         lock_pos = self._cover_val(cover_raw, "lock_position")
-        current = self._get_current_position(entity_id)
-        if self._lock_moves(cover_raw, current, lock_pos):
+        # A cover on its way down (rule just applied) must not end up closed
+        # in front of the open window, even if it still reports "open"
+        lowest = current = self._get_current_position(entity_id)
+        under_way = self._logical_under_way(entity_id, cover_raw)
+        if current is not None and under_way is not None:
+            lowest = min(current, under_way)
+        if self._lock_moves(cover_raw, lowest, lock_pos):
             lock_tilt = self._cover_val(cover_raw, "lock_tilt_position")
             self._lock_cover(entity_id, lock_pos, lock_tilt=lock_tilt)
         else:
@@ -242,7 +247,7 @@ class ContactsMixin:
                            "to": target.value, "sensor": sensor_id})
                 self._cover_states[cover_id] = target
                 self.storage.update_cover_status(cover_id, target.value, None)
-                self._sync_expected_after_protective_exit(cover_id)
+                self._sync_expected_position(cover_id)
                 # Mark for one-shot time-hysteresis bypass so the next apply
                 # cycle re-applies the matching rule even when
                 # min_time_between_changes has not elapsed.
@@ -277,7 +282,7 @@ class ContactsMixin:
         prev = self._cover_states.get(entity_id, CoverStatus.AUTO)
         self._cover_states[entity_id] = CoverStatus.LOCKED
         self.storage.update_cover_status(entity_id, CoverStatus.LOCKED.value, None)
-        self._update_last_position_from_state(entity_id)
+        self._sync_expected_position(entity_id)
         if prev == CoverStatus.LOCKED:
             return
         current = self._get_current_position(entity_id)
@@ -293,15 +298,17 @@ class ContactsMixin:
     def _raise_to_vent_floor(self, entity_id: str, cover_raw: dict[str, Any]) -> bool:
         """Raise a cover below its vent position to it (with the vent tilt).
 
+        A cover travelling on our command counts for where it is going.
         Returns True when a command was sent; otherwise the expected
-        position is synced to where the cover is. Does not change the status:
+        position is synced (see _sync_expected_position). Does not change the status:
         shared by _enter_venting and by a paused cover whose vent opens (the
         pause is kept, only the airflow is ensured).
         """
         vent_pos = self._cover_val(cover_raw, "vent_position")
         current = self._get_current_position(entity_id)
-        if current is None or current >= vent_pos:
-            self._update_last_position_from_state(entity_id)
+        under_way = self._logical_under_way(entity_id, cover_raw)
+        if current is None or (current if under_way is None else under_way) >= vent_pos:
+            self._sync_expected_position(entity_id)
             return False
         actual = self._to_raw(entity_id, cover_raw, vent_pos)
         self._expect_protective_move(entity_id, actual)
@@ -429,7 +436,7 @@ class ContactsMixin:
         )
         # Expected position: where the cover is (or is still going), so
         # neither a finished lock move nor the stop is taken as manual
-        self._sync_expected_after_protective_exit(entity_id)
+        self._sync_expected_position(entity_id)
         if target != CoverStatus.AUTO:
             self._notify_entities()
             return
@@ -437,32 +444,42 @@ class ContactsMixin:
         self._post_protective_exit.add(entity_id)
         self._request_refresh()
 
-    def _sync_expected_after_protective_exit(self, entity_id: str) -> None:
-        """Expected position when a cover leaves LOCKED / VENTING / wind protection.
+    def _position_under_way(self, entity_id: str) -> int | None:
+        """Raw position the cover is travelling to on our command, None when still.
 
-        Normally the current position (the cover stays where the protection
-        left it). But when the window closes while the cover is still
-        travelling to its lock / vent / wind position, the current reading is
-        a mid-travel value (e.g. 34 % on the way to 100 %): taking it as the
+        The position it reports meanwhile is a stale or mid-travel value.
+        """
+        expected = self._last_positions.get(entity_id)
+        if entity_id not in self._pending_settle or expected is None or self._arrived(entity_id):
+            return None
+        state = self.hass.states.get(entity_id)
+        if state is not None and state.state in ("opening", "closing"):
+            return expected
+        since = common.time_mod.monotonic() - self._last_command_time.get(entity_id, 0)
+        return expected if since < self._settle_time(entity_id) else None
+
+    def _logical_under_way(self, entity_id: str, cover_raw: dict[str, Any]) -> int | None:
+        """_position_under_way on the rules' scale (inverted covers mirrored)."""
+        position = self._position_under_way(entity_id)
+        return 100 - position if position is not None and cover_raw.get("inverted", False) else position
+
+    def _sync_expected_position(self, entity_id: str) -> None:
+        """Expected position when the status changes (pause, protection...).
+
+        Normally the current position: the cover stays where it is. But while
+        it is still travelling on our command, the current reading is a stale
+        or mid-travel value (e.g. 34 % on the way to 100 %): taking it as the
         expected position made the end of our own move look like a manual
-        command a few seconds later, and the cover was paused. While our
-        command is still settling, the commanded position is kept instead;
-        the post-settle check then syncs to where the cover really stopped.
+        command, and the cover was paused. The commanded position is kept
+        instead; the post-settle check then syncs to where it really stopped.
         A cover already there is not waited for: its rule applies at once.
         """
+        position = self._position_under_way(entity_id)
+        if position is not None:
+            _LOGGER.debug("[%s] Status changed during our move: %s%% still expected", entity_id, position)
+            return
         if self._arrived(entity_id):
             self._pending_settle.discard(entity_id)
-        last_cmd = self._last_command_time.get(entity_id, 0)
-        if (
-            entity_id in self._pending_settle
-            and self._last_positions.get(entity_id) is not None
-            and (common.time_mod.monotonic() - last_cmd) < self._settle_time(entity_id)
-        ):
-            _LOGGER.debug(
-                "[%s] Protection ended during our move: expected position kept at %s%%",
-                entity_id, self._last_positions.get(entity_id),
-            )
-            return
         self._update_last_position_from_state(entity_id)
 
     def _arrived(self, entity_id: str) -> bool:

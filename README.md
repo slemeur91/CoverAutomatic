@@ -173,6 +173,8 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
   de l'entité et son état actuel (« Entité introuvable » en orange si elle n'existe pas).
 - **Barres de temps** : dans l'éditeur de règle et sur chaque scénario, les heures du jour où les règles s'appliquent
   (heures fixes, aube, lever, coucher, crépuscule, soleil sur la façade).
+- **Délai aléatoire par scénario** : chaque volet attend une durée tirée au hasard (jusqu'à 60 min) avant de suivre une
+  nouvelle règle, pour étaler les mouvements ou simuler une présence.
 - **Onglet Scénarios** : règles listées par priorité, règles désactivées grisées, badge « Sécurité ».
 - **Journal** filtrable par volet et par type (dont les changements de scénario), avec un bouton depuis la fiche du volet.
 - **Mobile** : en-tête de la fiche accessible sous l'encoche, libellés courts, défilement et saisie conservés.
@@ -561,6 +563,8 @@ Vérifiez dans cet ordre :
 3. **Scénario actif** — seules les règles du scénario actif (et non désactivées dans ce scénario) sont prises en compte.
 4. **Délai minimal entre deux mouvements** — les changements de position sont limités dans le temps ; le mouvement a lieu
    à un cycle suivant.
+5. **Délai aléatoire du scénario** — chaque volet attend jusqu'au maximum réglé dans l'onglet Scénarios avant de suivre
+   une nouvelle règle.
 
 ### Une règle de soleil n'occulte pas
 
@@ -619,13 +623,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.9.0
+2.10.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.9.0 (2026-12-24), basée sur la version d'origine
+Dernière version : v2.10.0 (2026-12-26), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

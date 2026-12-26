@@ -152,6 +152,6 @@ class LatchMixin:
         if target != status:
             self._log(LOG_EVENT_STATUS, entity_id, f"{status.value} -> {target.value}",
                       {"key": "status_change", "from": status.value, "to": target.value})
-        self._sync_expected_after_protective_exit(entity_id)
+        self._sync_expected_position(entity_id)
         if target == CoverStatus.AUTO:
             self._post_protective_exit.add(entity_id)

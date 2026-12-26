@@ -7,6 +7,7 @@ DOMAIN: Final = "cover_automatic"
 
 # Defaults
 DEFAULT_SCAN_INTERVAL: Final = 10  # seconds
+MAX_RANDOM_DELAY: Final = 60  # minutes (random delay of a scenario)
 
 # Facade azimuth ranges
 FACADE_PRESETS: Final = {
