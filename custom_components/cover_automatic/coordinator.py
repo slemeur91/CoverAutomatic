@@ -38,6 +38,7 @@ from .models import CoverConfig, CoverStatus
 from .motion import MotionMixin
 from .pause import PauseMixin, pause_running
 from .random_delay import RandomDelayMixin
+from .protection import ProtectionMixin
 from .reload import ReloadMixin
 from .resend import ResendMixin
 from .state_check import StateCheckMixin
@@ -56,8 +57,8 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class CoverAutomaticCoordinator(
-    TrackingMixin, WindMixin, ContactsMixin, MotionMixin, ReloadMixin, ResendMixin, ApplyMixin, StatusMixin,
-    LatchMixin, NamingMixin, PauseMixin, RandomDelayMixin, StateCheckMixin, TimeChangeMixin,
+    TrackingMixin, WindMixin, ContactsMixin, ProtectionMixin, MotionMixin, ReloadMixin, ResendMixin, ApplyMixin,
+    StatusMixin, LatchMixin, NamingMixin, PauseMixin, RandomDelayMixin, StateCheckMixin, TimeChangeMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
     """Coordinate data updates and rule evaluation."""
@@ -663,8 +664,7 @@ class CoverAutomaticCoordinator(
             if self._startup_skip:
                 self._startup_skip = False
                 # Initialize _last_positions from current HA state
-                for eid in self.storage._data.get("covers", {}):
-                    self._update_last_position_from_state(eid)
+                self._resync_expected_positions()
                 _LOGGER.debug("Startup: initialized positions from HA state")
             _LOGGER.debug(
                 "Startup grace period: skipping position application (%ds remaining)",
@@ -676,8 +676,7 @@ class CoverAutomaticCoordinator(
         # connected, positions stable -- overwrite stale startup values)
         if not self._grace_synced:
             self._grace_synced = True
-            for eid in self.storage._data.get("covers", {}):
-                self._update_last_position_from_state(eid)
+            self._resync_expected_positions()
             _LOGGER.info("Grace period ended: re-synced cover positions from HA state")
 
         # Apply calculated positions to covers
@@ -799,7 +798,10 @@ class CoverAutomaticCoordinator(
 
     def rename_rule_references(self, old_id: str, new_id: str) -> None:
         """Follow a rule id rename in runtime state (no spurious rule change)."""
-        for mapping in (self._last_move_rule, self._last_matching_rules, self._safety_holds, self._latched()):
+        for mapping in (
+            self._last_move_rule, self._last_matching_rules, self._safety_holds, self._latched(),
+            self._runtime_dict("_delay_rule"),
+        ):
             for key, value in mapping.items():
                 if value == old_id:
                     mapping[key] = new_id
@@ -807,6 +809,9 @@ class CoverAutomaticCoordinator(
         for entity_id, order in orders.items():
             if order is not None and order[0] == old_id:
                 orders[entity_id] = (new_id, order[1])
+        for tilt in self._tilt_orders().values():
+            if tilt["order"][0] == old_id:
+                tilt["order"] = (new_id, tilt["order"][1])
         if not isinstance(self.data, dict):
             return
         for cover_data in (self.data.get("covers") or {}).values():

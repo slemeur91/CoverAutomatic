@@ -210,3 +210,31 @@ class TestReload:
             await coordinator._async_reload_integration("velux1")
         assert coordinator.log_storage.add_entry.call_args.args[3]["key"] == "reload_failed"
         assert coordinator._reload_running == set()
+
+
+class TestOtherCoversOfTheIntegration:
+    def _resync(self, coordinator, mock_storage, mock_hass, state):
+        _setup(coordinator, mock_storage, mock_hass)
+        mock_hass.states.get.side_effect = lambda e: state
+        _commanded(coordinator, B)
+        coordinator._last_tilt_positions[B] = 50
+        coordinator._resync_after_reload(B)
+
+    def test_travelling_cover_keeps_its_target(self, coordinator, mock_storage, mock_hass) -> None:
+        self._resync(coordinator, mock_storage, mock_hass, MockState("opening", {"current_position": 45}))
+        assert coordinator._last_positions[B] == 100
+        assert B in coordinator._pending_settle
+
+    def test_interrupted_cover_starts_again_from_its_position(self, coordinator, mock_storage, mock_hass) -> None:
+        self._resync(coordinator, mock_storage, mock_hass, MockState("open", {"current_position": 45}))
+        assert coordinator._last_positions[B] == 45
+        assert B not in coordinator._pending_settle
+
+    def test_still_unavailable_is_not_paused_when_back(self, coordinator, mock_storage, mock_hass) -> None:
+        self._resync(coordinator, mock_storage, mock_hass, MockState("unavailable"))
+        coordinator._startup_time = 0.0
+        with patch(f"{MOD}.time_mod") as t, patch.object(coordinator, "pause_cover") as pause:
+            t.monotonic.return_value = 2000.0
+            coordinator._handle_cover_state_change(
+                B, MockState("unavailable"), MockState("closed", {"current_position": 0, "current_tilt_position": 0}))
+        pause.assert_not_called()

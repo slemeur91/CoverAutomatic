@@ -214,3 +214,20 @@ async def test_scenario_rule_switch_counts_as_an_edit(fields, edited) -> None:
     with patch.object(api, "_build_config_response", return_value={}):
         await api.ws_scenario_update(MagicMock(), MagicMock(), {"id": 1, "scenario_id": "v", **fields}, storage, coord)
     assert coord.apply_edits_at_once.called is edited
+
+
+@pytest.mark.asyncio
+async def test_renamed_rule_keeps_the_wait(house, coordinator) -> None:
+    house.draws[:] = [300, 1200]
+    assert await house.cycle("nuit", 0) == {}
+    coordinator.rename_rule_references("nuit", "soir")
+    coordinator.apply_edits_at_once()
+    coordinator._start_delay_cycle()
+    assert await house.cycle("soir", 0) == {}
+    assert await house.cycle("soir", 0, after=240) == {A: 0}
+
+
+def test_renamed_rule_keeps_the_tilt_followed(coordinator) -> None:
+    coordinator._tilt_orders()[A] = {"order": ("nuit", 50), "before": 0, "sent": 1, "rest": 45}
+    coordinator.rename_rule_references("nuit", "soir")
+    assert coordinator._tilt_orders()[A]["order"] == ("soir", 50)

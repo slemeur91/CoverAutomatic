@@ -297,10 +297,11 @@ class MotionMixin:
 
         Never resent when the cover moved at all since the command (a user
         counter-order also ends at the start position), when the automation
-        is off, or when the command is no longer what the rules ask for.
+        is off (safety rules excepted), or when the rules now ask for another
+        position.
         """
-        if not self.storage.enabled:
-            return False
+        if entity_id in self._protections():
+            return self._handle_lost_protection(entity_id, current)
         move = self._move_start.get(entity_id)
         if move is None:
             return False
@@ -326,15 +327,25 @@ class MotionMixin:
         cover_raw = self.storage.get_cover_raw(entity_id)
         if cover_raw is None:
             return False
-        if self._data_raw_target(entity_id, cover_raw, status) != target:
-            if not self._in_random_delay(entity_id):
-                return False
-            # Lost, and replaced by a rule still waiting for its random delay:
-            # nothing to resend, and not a manual move either
+        # Automation switched off: only a safety rule still commands covers
+        stopped = not self.storage.enabled and entity_id not in self._safety_holds
+        if stopped or self._data_raw_target(entity_id, cover_raw, status) != target:
+            # Lost, and no longer asked for (another rule took over while the
+            # cover was unavailable or waits for its random delay, automation
+            # switched off): nothing to resend, and not a manual move either
             self._last_positions[entity_id] = current
             return True
         if self._blocked_by_unknown_lock(entity_id, cover_raw, target, current):
             return False
+        return self._resend_command(entity_id, cover_raw, current, start_pos, target)
+
+    def _resend_command(
+        self, entity_id: str, cover_raw: dict[str, Any], current: int, start_pos: int, target: int
+    ) -> bool:
+        """Send a lost command again (raw positions), or reload the integration.
+
+        Returns False once MAX_LOST_COMMAND_RETRIES resends had no effect.
+        """
         if self._lost_command_retries is None:
             self._lost_command_retries = {}
         retries = self._lost_command_retries.get(entity_id, 0)
@@ -406,7 +417,10 @@ class MotionMixin:
         started_at, start_pos, target = start
         elapsed = common.time_mod.monotonic() - started_at
         if elapsed > MAX_MEASURED_TRAVEL:
-            self._move_start.pop(entity_id, None)
+            # Not checked yet (cover unavailable meanwhile): the start is still
+            # needed to tell a lost command from a manual move
+            if entity_id not in self._pending_settle:
+                self._move_start.pop(entity_id, None)
             return
         if new_state.state in ("opening", "closing"):
             return
@@ -420,6 +434,9 @@ class MotionMixin:
         # The command arrived: a later lost command gets fresh resends
         if self._lost_command_retries:
             self._lost_command_retries.pop(entity_id, None)
+        # A protection may turn round a moving cover: its start is not reliable
+        if self._protections().pop(entity_id, None) is not None:
+            return
         distance = abs(start_pos - target)
         if distance < MIN_MEASURED_DISTANCE or elapsed < 1:
             return

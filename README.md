@@ -132,6 +132,7 @@ La V2 regroupe toutes les évolutions apportées depuis la version d'origine 1.6
 - **Reprise quand la position correspond à la règle** : une pause due à une manœuvre manuelle se termine dès que le volet
   revient à la position demandée par sa règle (remis en place à la main, ou la règle a changé entre-temps).
 - **Commandes perdues renvoyées** : une commande que le volet n'a pas exécutée (trame radio perdue) est renvoyée,
+  y compris pour une fenêtre ouverte ou basculée et pour la protection vent,
   jamais après un contre-ordre manuel.
 - **Rechargement de l'intégration** (option par volet) : pour les intégrations qui n'exécutent plus les commandes sans
   signaler d'erreur, l'intégration est rechargée une seule fois pour tous ses volets, puis les commandes sont renvoyées.
@@ -623,13 +624,13 @@ le formulaire demande tout ce qu'il faut pour vous aider rapidement.
 
 ## Version
 
-2.10.1
+2.11.0
 
 ## Historique des versions
 
 L'historique complet est tenu dans le [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md) (en anglais), au format [Keep a Changelog](https://keepachangelog.com/).
 
-Dernière version : v2.10.1 (2026-12-28), basée sur la version d'origine
+Dernière version : v2.11.0 (2026-12-28), basée sur la version d'origine
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) de @crandler. Elle inclut les corrections
 de la version d'origine jusqu'à la [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

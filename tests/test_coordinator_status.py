@@ -91,14 +91,58 @@ class TestLostCommandCounterOrder:
     def test_not_resent_when_automation_off(self, coordinator, mock_hass, mock_storage) -> None:
         self._setup(coordinator, mock_hass, mock_storage)
         mock_storage.enabled = False
-        assert coordinator._resend_if_lost("cover.t", 100) is False
+        assert coordinator._resend_if_lost("cover.t", 100) is True  # no manual move either
+        assert coordinator._last_positions["cover.t"] == 100
+        mock_hass.async_create_task.assert_not_called()
+
+    def test_safety_rule_resent_when_automation_off(self, coordinator, mock_hass, mock_storage) -> None:
+        self._setup(coordinator, mock_hass, mock_storage)
+        mock_storage.enabled = False
+        coordinator._safety_holds["cover.t"] = "fire"
+        coordinator._position_call = MagicMock()
+        assert coordinator._resend_if_lost("cover.t", 100) is True
+        coordinator._position_call.assert_called_once_with("cover.t", 0)
+
+    def test_lost_command_of_a_cover_away_for_long(self, coordinator, mock_hass, mock_storage) -> None:
+        """Unavailable for more than 5 minutes: sent again, no manual pause."""
+        self._setup(coordinator, mock_hass, mock_storage)
+        coordinator._position_call = MagicMock()
+        with patch(TIME) as mock_time, patch.object(coordinator, "pause_cover") as pause:
+            mock_time.monotonic.return_value = 1000.0
+            coordinator._handle_cover_state_change(
+                "cover.t", MockState("unavailable"), MockState("open", {"current_position": 100}))
+        pause.assert_not_called()
+        coordinator._position_call.assert_called_once_with("cover.t", 0)
 
     def test_not_resent_when_target_changed(self, coordinator, mock_hass, mock_storage) -> None:
         self._setup(coordinator, mock_hass, mock_storage)
+        """Handled (no manual move), but nothing sent: the new rule takes over."""
+        for covers in ({"cover.t": {"target_position": 50}}, {}):
+            coordinator._last_positions["cover.t"] = 0
+            coordinator.data = {"covers": covers}
+            assert coordinator._resend_if_lost("cover.t", 100) is True
+            assert coordinator._last_positions["cover.t"] == 100
+        mock_hass.async_create_task.assert_not_called()
+
+    def test_back_after_a_rule_change_is_no_manual_move(self, coordinator, mock_hass, mock_storage) -> None:
+        """Command lost, cover unavailable, another rule, cover back unmoved."""
+        self._setup(coordinator, mock_hass, mock_storage)
         coordinator.data = {"covers": {"cover.t": {"target_position": 50}}}
-        assert coordinator._resend_if_lost("cover.t", 100) is False
-        coordinator.data = {"covers": {}}
-        assert coordinator._resend_if_lost("cover.t", 100) is False
+        with patch(TIME) as mock_time, patch.object(coordinator, "pause_cover") as pause:
+            mock_time.monotonic.return_value = 100.0
+            coordinator._handle_cover_state_change(
+                "cover.t", MockState("unavailable"), MockState("open", {"current_position": 100}))
+        pause.assert_not_called()
+        assert coordinator._last_positions["cover.t"] == 100
+
+    def test_back_moved_is_still_a_manual_move(self, coordinator, mock_hass, mock_storage) -> None:
+        self._setup(coordinator, mock_hass, mock_storage)
+        coordinator.data = {"covers": {"cover.t": {"target_position": 50}}}
+        with patch(TIME) as mock_time, patch.object(coordinator, "pause_cover") as pause:
+            mock_time.monotonic.return_value = 100.0
+            coordinator._handle_cover_state_change(
+                "cover.t", MockState("unavailable"), MockState("open", {"current_position": 70}))
+        pause.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_new_command_clears_movement_flag(self, coordinator, mock_hass, mock_storage) -> None:

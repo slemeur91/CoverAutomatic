@@ -313,6 +313,8 @@ async def _handle_import_config(hass: HomeAssistant, call: ServiceCall) -> None:
         # auto_enabled may have changed: leave MANUAL / enter it now
         entry_data.coordinator.reconcile_after_import()
         entry_data.coordinator.async_sync_entities()
+        # Like an import from the panel: no random delay
+        entry_data.coordinator.apply_edits_at_once()
         await entry_data.coordinator.async_request_refresh()
         _LOGGER.info("Configuration imported from %s", path_str)
         break

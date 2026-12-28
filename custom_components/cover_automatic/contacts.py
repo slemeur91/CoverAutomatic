@@ -11,7 +11,6 @@ from . import i18n
 from .const import (
     BINARY_SENSOR_ON_STATES,
     LOG_EVENT_STATUS,
-    TILT_COMMAND_DELAY,
 )
 from .coordinator_common import (
     _UNUSABLE_STATES,
@@ -25,17 +24,6 @@ _LOGGER = logging.getLogger(__package__ + ".coordinator")
 
 class ContactsMixin:
     """Window sensors: lock, venting, unknown or missing sensors."""
-
-    def _expect_protective_move(self, entity_id: str, raw_position: int) -> None:
-        """Register a move commanded by a protection (lock, vent, wind).
-
-        Its end must not be read as a manual move, also when the protection
-        ends while the cover is still travelling (pending settle, see
-        _sync_expected_position).
-        """
-        self._last_positions[entity_id] = raw_position
-        self._last_command_time[entity_id] = common.time_mod.monotonic()
-        self._pending_settle.add(entity_id)
 
     def _lock_open_window(self, entity_id: str, cover_raw: dict[str, Any]) -> None:
         """Lock a cover whose window is open (lock position, or held in place)."""
@@ -322,8 +310,7 @@ class ContactsMixin:
             and cover_raw.get("supports_tilt", False)
         ):
             actual_tilt = self._to_raw_tilt(cover_raw, vent_tilt)
-            self._last_tilt_positions[entity_id] = actual_tilt
-            self._schedule_tilt(entity_id, actual_tilt, TILT_COMMAND_DELAY)
+            self._protection_tilt(entity_id, actual_tilt)
         return True
 
     def _enter_venting(self, entity_id: str, cover_raw: dict[str, Any], reason: str) -> None:
@@ -381,8 +368,7 @@ class ContactsMixin:
         # Send tilt command if supported and configured
         if lock_tilt is not None and cover_raw and cover_raw.get("supports_tilt", False):
             actual_tilt = self._to_raw_tilt(cover_raw, lock_tilt)
-            self._last_tilt_positions[entity_id] = actual_tilt
-            self._schedule_tilt(entity_id, actual_tilt, TILT_COMMAND_DELAY)
+            self._protection_tilt(entity_id, actual_tilt)
 
         self._notify_entities()
 

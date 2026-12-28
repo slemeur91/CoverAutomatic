@@ -5,6 +5,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.11.0] - 2026-12-28
+
+### Added
+
+- Lost commands of the protections are sent again, like those of the rules: a cover that does not react at all when its window opens (lock), is tilted (vent position) or when the wind protection starts gets the command again after its travel time (at least 30 s), twice at most, with the tilt if one is set. The same applies when the cover finished the move of its previous rule instead. Never after a move by hand, nor once the protection has ended. The log shows each resend, and when the cover still does not react (then left alone until the window, the rule position or the cover changes, without pausing it). A command sent while the cover was unavailable is sent again when it is back, and one lost during the startup of Home Assistant once the 2 minutes of startup are over. With "Reload the integration if the cover does not react", the integration is reloaded first, then the command is sent again.
+
+### Fixed
+
+- Lost command of a window, tilted window or wind protection that ended meanwhile, or that a rule replaced: the cover was paused as if it had been moved by hand.
+- Same false pause when the command of a rule was lost, the cover became unavailable and another rule took over before it was back, when it stayed unavailable for more than 5 minutes, or when the automation was switched off meanwhile.
+- Option "Reload the integration if the cover does not react": another cover of the same integration, travelling during the reload or still unavailable after it, could be paused as if it had been moved by hand.
+- Slats that stop more than 2 % away from the tilt of the rule got the same command at every cycle (10 s). It is now sent again only when the slats did not react, twice at most, until the rule, its tilt or the slats change.
+- Time windows following each other to the minute ("22:00-23:59" then "00:00-06:59"): neither was true during the last second of the first one, and since 2.7.0 the rules were evaluated right then. A lower priority rule could move the covers for one second, at midnight for example. A window now lasts until the very end of its last second.
+- Random delay of a scenario: renaming a rule moved at once the covers still waiting for it; `import_config` made the covers wait, unlike an import from the panel.
+- Lost command of a safety rule while the automation is switched off: it was not sent again.
+
 ## [2.10.1] - 2026-12-28
 
 ### Changed

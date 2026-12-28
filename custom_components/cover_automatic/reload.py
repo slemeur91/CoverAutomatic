@@ -181,15 +181,27 @@ class ReloadMixin:
         The integration may report another position than before: it becomes
         the expected one (no false manual pause), and the next apply cycle
         commands the cover again, without waiting for the time hysteresis.
+        A cover still travelling to our target keeps it as expected position;
+        one still unavailable has none until it is back.
         """
+        state = self.hass.states.get(entity_id)
+        if state is not None and state.state in ("opening", "closing") and entity_id in self._pending_settle:
+            return
         self._pending_settle.discard(entity_id)
         self._move_start.pop(entity_id, None)
+        protection = self._protections().pop(entity_id, None)
         self._last_sent_target.pop(entity_id, None)
         self._runtime_set("_moved_since_command").discard(entity_id)
         if self._lost_command_retries:
             self._lost_command_retries.pop(entity_id, None)
-        self._update_last_position_from_state(entity_id)
+        self._tilt_orders().pop(entity_id, None)
+        if state is None or state.state in _UNUSABLE_STATES:
+            self._last_positions[entity_id] = None
+            self._last_tilt_positions[entity_id] = None
+        else:
+            self._update_last_position_from_state(entity_id)
         self._post_protective_exit.add(entity_id)
+        self._resend_after_reload(entity_id, protection)
 
     def _cover_name(self, entity_id: str) -> str:
         cover = self.storage.covers.get(entity_id)

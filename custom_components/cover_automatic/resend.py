@@ -8,13 +8,20 @@ target) or when the automation takes the cover back (end of a pause, window
 lock, venting or wind protection) -- never at every cycle, which would undo
 each use of the remote. The resend service does it on request, for any cover.
 
+Also decides how often the tilt of a rule is sent to slats that stay off it.
+
 Mixin of CoverAutomaticCoordinator: it uses the coordinator's attributes."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
-from .coordinator_common import _UNUSABLE_STATES
+from . import coordinator_common as common
+from .coordinator_common import _UNUSABLE_STATES, MANUAL_OVERRIDE_TOLERANCE, MAX_LOST_COMMAND_RETRIES
 from .models import CoverStatus
+
+# Same logger as the coordinator: the split does not change the log names
+_LOGGER = logging.getLogger(__package__ + ".coordinator")
 
 # What the rules ask of a cover: (winning rule id, raw target position)
 Order = tuple[str | None, int]
@@ -31,7 +38,40 @@ class ResendMixin:
         """The rules do not drive the cover (any more): its next order is new."""
         self._orders()[entity_id] = None
         self._runtime_dict("_vent_sent").pop(entity_id, None)
+        self._tilt_orders().pop(entity_id, None)
         self._drop_resend(entity_id)
+
+    def _tilt_orders(self) -> dict[str, dict[str, Any]]:
+        """Last tilt sent without a move, per cover, until the slats are there.
+
+        "order": (rule id, raw tilt); "before": raw tilt read when it was sent;
+        "sent": number of times; "rest": raw tilt accepted instead, once known.
+        """
+        return self._runtime_dict("_tilt_order")
+
+    def _tilt_to_send(self, entity_id: str, order: Order, read: int | None) -> bool:
+        """Whether slats away from the rule's tilt get the command (again).
+
+        Slats may stop a few percent off: the same tilt is not sent again once
+        they reacted, and at most MAX_LOST_COMMAND_RETRIES times when they did
+        not -- until the rule, its tilt or the slats change.
+        """
+        known = self._tilt_orders().get(entity_id)
+        if known is not None and known["order"] == order and read is not None:
+            if known["rest"] is None:
+                sent_at = self._last_command_time.get(entity_id, 0)
+                if common.time_mod.monotonic() - sent_at < self._settle_time(entity_id):
+                    return False
+                reacted = known["before"] is None or abs(read - known["before"]) > MANUAL_OVERRIDE_TOLERANCE
+                if not reacted and known["sent"] <= MAX_LOST_COMMAND_RETRIES:
+                    known["sent"] += 1
+                    return True
+                known["rest"] = read
+                _LOGGER.debug("[%s] Slats stay at %d%% (asked: %d%%)", entity_id, read, order[1])
+            if abs(read - known["rest"]) <= MANUAL_OVERRIDE_TOLERANCE:
+                return False
+        self._tilt_orders()[entity_id] = {"order": order, "before": read, "sent": 1, "rest": None}
+        return True
 
     def _drop_resend(self, entity_id: str) -> None:
         """Forget a resend request: not possible now, never sent hours later."""

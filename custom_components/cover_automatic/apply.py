@@ -158,7 +158,7 @@ class ApplyMixin:
         async with self._apply_lock:
             await self._async_apply_positions_locked()
 
-    async def _async_apply_positions_locked(self) -> None:  # noqa: C901 -- complexity 31, to reduce (see CHANGELOG 2.1.3)
+    async def _async_apply_positions_locked(self) -> None:  # noqa: C901 -- complexity 32, to reduce (see CHANGELOG 2.1.3)
         """Apply calculated positions (caller holds the apply lock)."""
         if not self.data or self._ha_stopping:
             return
@@ -172,6 +172,9 @@ class ApplyMixin:
             status = self._cover_states.get(entity_id, CoverStatus.AUTO)
             # A safety rule also drives paused/manual/wind covers (never LOCKED)
             safety = cover_data.get("safety") is True and status != CoverStatus.LOCKED
+            # Lost command of a lock, vent or wind protection
+            if self._check_protection(entity_id, status):
+                continue
             # New rule in a scenario with a random delay: not applied yet
             delayed = self._update_random_delay(entity_id, cover_data, status, safety)
             if status not in (CoverStatus.AUTO, CoverStatus.VENTING) and not safety:
@@ -417,6 +420,7 @@ class ApplyMixin:
                 self._last_positions[entity_id] = target
                 self._last_sent_target[entity_id] = target
                 self._last_command_time[entity_id] = common.time_mod.monotonic()
+                self._forget_protection(entity_id)
                 self._move_start[entity_id] = (common.time_mod.monotonic(), current, target)
                 self._runtime_set("_moved_since_command").discard(entity_id)
                 self._last_move_rule[entity_id] = cover_data.get("matching_rule_id")
@@ -475,10 +479,11 @@ class ApplyMixin:
         # Always re-send after a position move: most venetian blind
         # actuators reset the slat angle while travelling, so an
         # unchanged target tilt would otherwise be lost.
-        if (
-            position_changed
-            or last_tilt is None
-            or abs(actual_tilt - last_tilt) > MANUAL_OVERRIDE_TOLERANCE
+        away = last_tilt is None or abs(actual_tilt - last_tilt) > MANUAL_OVERRIDE_TOLERANCE
+        if position_changed or not away:
+            self._tilt_orders().pop(entity_id, None)
+        if position_changed or (
+            away and self._tilt_to_send(entity_id, (cover_data.get("matching_rule_id"), actual_tilt), last_tilt)
         ):
             self._last_tilt_positions[entity_id] = actual_tilt
             tilt_delay = TILT_COMMAND_DELAY if position_changed else 0

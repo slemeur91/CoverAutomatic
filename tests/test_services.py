@@ -762,6 +762,8 @@ class TestImportHappyPath:
 
         storage.async_import_data.assert_called_once_with(import_data)
         coordinator.refresh_state_tracking.assert_called_once()
+        # No random delay, like an import from the panel
+        coordinator.apply_edits_at_once.assert_called_once()
         coordinator.async_request_refresh.assert_called_once()
 
 

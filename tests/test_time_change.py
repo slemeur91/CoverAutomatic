@@ -82,7 +82,7 @@ class TestNextTimeChange:
         cond = _between("06:00", "22:00")
         engine = _engine(hass, _rule("r", cond))
         moment = _next(engine, _at("2026-12-04T21:00:00"))
-        assert moment == _at("2026-12-04T22:00:59")
+        assert moment == _at("2026-12-04T22:01:00")
         assert _met(engine, cond, moment.timestamp() - 0.5)
         assert not _met(engine, cond, moment.timestamp() + TIME_CHANGE_MARGIN)
 
@@ -315,3 +315,19 @@ class TestSunTimesForPanel:
     def test_failure_leaves_them_empty(self, coordinator) -> None:
         with patch.object(coord_mod, "get_sun_times", side_effect=ValueError("no location")):
             assert coordinator.get_sun_times() == {}
+
+
+@pytest.mark.parametrize("fraction", [0, 0.2, 0.999])
+def test_no_gap_between_windows_following_each_other(hass, fraction) -> None:
+    """"22:00-23:59" then "00:00-06:59": one of them is always true at night."""
+    evening, night = _between("22:00", "23:59"), _between("00:00", "06:59")
+    engine = _engine(hass, _rule("e", evening), _rule("n", night))
+    last = _at("2026-12-04T23:59:59").timestamp() + fraction
+    assert (_met(engine, evening, last), _met(engine, night, last)) == (True, False)
+    assert (_met(engine, evening, last + 1), _met(engine, night, last + 1)) == (False, True)
+
+
+def test_evaluated_at_the_start_of_the_next_window(hass) -> None:
+    engine = _engine(hass, _rule("e", _between("22:00", "23:59")), _rule("n", _between("00:00", "06:59")))
+    assert _next(engine, _at("2026-12-04T23:30:00")) == _at("2026-12-05T00:00:00")
+    assert _next(engine, _at("2026-12-05T03:00:00")) == _at("2026-12-05T07:00:00")

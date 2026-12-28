@@ -254,3 +254,40 @@ async def test_ws_and_service() -> None:
         await services._handle_resend(MagicMock(), SimpleNamespace(data={}))
     coordinator.resend.assert_called_with(None)
     assert coordinator.async_request_refresh.await_count == 3
+
+
+class TestTiltOfTheRule:
+    """Slats away from the tilt of the rule: not commanded at every cycle."""
+
+    E = "cover.slats"
+
+    def _run(self, coordinator, reads, order=("r", 50), start=1000.0):
+        """One cycle every 10 s; reads: raw tilt read at each cycle. Returns the cycles that send."""
+        sent = []
+        with patch("custom_components.cover_automatic.coordinator_common.time_mod") as clock, \
+                patch.object(coordinator, "_settle_time", return_value=30):
+            for i, read in enumerate(reads):
+                clock.monotonic.return_value = start + 10 * i
+                if coordinator._tilt_to_send(self.E, order, read):
+                    coordinator._last_command_time[self.E] = start + 10 * i
+                    sent.append(i)
+        return sent
+
+    def test_slats_stopping_a_little_off(self, coordinator) -> None:
+        assert self._run(coordinator, [0] + [45] * 60) == [0]
+
+    def test_no_reaction_sent_again_twice(self, coordinator) -> None:
+        assert self._run(coordinator, [0] * 60) == [0, 3, 6]
+
+    def test_new_tilt_new_rule_or_moved_slats(self, coordinator) -> None:
+        self._run(coordinator, [0] + [45] * 6)
+        assert self._run(coordinator, [45], ("r", 70), 2000.0) == [0]
+        self._run(coordinator, [65] * 6, ("r", 70), 2030.0)
+        assert self._run(coordinator, [65], ("other", 70), 3000.0) == [0]
+        self._run(coordinator, [65] * 12, ("other", 70), 3010.0)
+        assert self._run(coordinator, [20], ("other", 70), 4000.0) == [0]
+
+    def test_forgotten_when_the_rules_no_longer_drive_the_cover(self, coordinator) -> None:
+        self._run(coordinator, [0] + [45] * 6)
+        coordinator._release_order(self.E)
+        assert self._run(coordinator, [45], start=2000.0) == [0]

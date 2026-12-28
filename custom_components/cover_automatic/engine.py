@@ -1289,8 +1289,8 @@ class RuleEngine:
                     for day in days:
                         # The evaluator ignores the seconds of the start
                         candidates.append(_local_at(day, start[0], start[1], 0))
-                        # The end second is included: false right after it
-                        candidates.append(_local_at(day, *end))
+                        # The whole end second is included: false after it
+                        candidates.append(_local_at(day, *end) + 1)
                 elif cond.type in _SUN_TIME_TYPES:
                     try:
                         offsets.add(int(cond.params.get("offset", 0)))
@@ -1321,7 +1321,9 @@ class RuleEngine:
         except (ValueError, IndexError):
             return False
 
-        now = dt_util.now().time()
+        # Whole seconds: the end second is included up to its last fraction, so
+        # that "22:00-23:59" and "00:00-06:59" leave no gap at 23:59:59.x
+        now = dt_util.now().time().replace(microsecond=0)
 
         # Same start and end (HH:MM) means all day
         if (start_time.hour, start_time.minute) == (end_time.hour, end_time.minute):
