@@ -550,7 +550,6 @@ export const PANEL_STYLES = `
   }
   .form-group input[type="text"],
   .form-group input[type="number"],
-  .form-group input[type="time"],
   .form-group select,
   .form-group textarea {
     width: 100%;
@@ -574,6 +573,7 @@ export const PANEL_STYLES = `
     border-color: var(--ca-danger);
     box-shadow: 0 0 0 1px var(--ca-danger);
   }
+  .field-error { margin-top: 4px; font-size: 12px; color: var(--ca-danger); }
   .form-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1893,7 +1893,7 @@ export const PANEL_STYLES = `
   .tl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tl-name-rule { color: var(--primary-text-color); font-weight: 500; }
   .tl-ticks { position: relative; height: 14px; font-size: 11px; }
-  .tl-ticks span { position: absolute; transform: translateX(-50%); }
+  .tl-ticks span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
   .tl-ticks span:first-child { transform: none; }
   .tl-ticks span:last-child { transform: translateX(-100%); }
   .tl-bar { position: relative; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--ca-secondary-text) 12%, transparent); }

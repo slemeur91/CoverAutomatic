@@ -4,6 +4,7 @@
   root (ES modules do not load from file://). Query string:
     ?lang=fr|en        language of the fake hass object
     &mode=panel|card   element to mount
+    &time=language|system|12|24   time format of the profile
   A test can set window.__patchConfig(cfg) / window.__patchStates(states)
   in an init script to change the fixtures before the element is created.
 -->
@@ -41,7 +42,7 @@
   const copy = (v) => JSON.parse(JSON.stringify(v));
 
   const hass = {
-    language: lang, locale: { language: lang, number_format: "language" }, states,
+    language: lang, locale: { language: lang, number_format: "language", time_format: params.get("time") || "language" }, states,
     config: { latitude: 48.548, longitude: 2.276, time_zone: "Europe/Paris" },
     themes: { darkMode: false }, user: { is_admin: true }, entities: window.__entities || undefined,
     async callWS(msg) {

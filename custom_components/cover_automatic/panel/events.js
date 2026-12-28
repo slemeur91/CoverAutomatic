@@ -580,7 +580,7 @@ export const EventsMixin = (Base) => class extends Base {
 
     // Condition param change
     if (el.matches('[data-action="cond-param"]')) {
-      this._updateConditionParam(el);
+      this._updateConditionParam(el, true);
       return;
     }
 
@@ -625,7 +625,7 @@ export const EventsMixin = (Base) => class extends Base {
     // Rule editor field marked invalid on save: unmark once corrected
     // (condition numbers are checked again just below).
     if (el.classList && el.classList.contains("input-invalid") && el.closest && el.closest(".rule-editor")
-      && !this._fieldBadValidity(el) && !(el.dataset.field === "target_position" && el.value.trim() === "")) {
+      && !el.hasAttribute("data-time") && !this._fieldBadValidity(el) && !(el.dataset.field === "target_position" && el.value.trim() === "")) {
       this._setInputInvalid(el, null);
     }
 
@@ -685,10 +685,18 @@ export const EventsMixin = (Base) => class extends Base {
       el.classList.add("input-invalid");
       el.setAttribute("aria-invalid", "true");
       el.title = message;
+      // Also in full below the condition fields (no tooltip on a phone)
+      if (el.matches('[data-action="cond-param"]')) {
+        if (!el.nextElementSibling?.classList.contains("field-error")) {
+          el.insertAdjacentHTML("afterend", '<div class="field-error" role="alert"></div>');
+        }
+        el.nextElementSibling.textContent = message;
+      }
     } else if (el.classList.contains("input-invalid")) {
       el.classList.remove("input-invalid");
       el.removeAttribute("aria-invalid");
       el.removeAttribute("title");
+      if (el.nextElementSibling?.classList.contains("field-error")) el.nextElementSibling.remove();
     }
   }
 };

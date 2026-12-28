@@ -2,6 +2,7 @@
 import { ENTITY_ID_RE, RULE_ENTITY_LIST } from "./constants.js";
 import { I18N } from "./i18n.js";
 import { PANEL_STYLES } from "./styles.js";
+import { clockText, parseClock, usesAmPm } from "./time.js";
 
 export class PanelCore extends HTMLElement {
   constructor() {
@@ -74,12 +75,14 @@ export class PanelCore extends HTMLElement {
   set hass(hass) {
     const prevHass = this._hass;
     const prevLang = prevHass?.language;
+    const prevAmPm = this._amPm;
+    if (!prevHass || prevHass.locale !== hass?.locale || prevLang !== hass?.language) this._amPm = usesAmPm(hass);
     this._hass = hass;
     if (!this._initialized) {
       this._initialize();
       return;
     }
-    if (hass && hass.language !== prevLang) {
+    if (hass && (hass.language !== prevLang || this._amPm !== prevAmPm)) {
       this._render();
       return;
     }
@@ -912,6 +915,13 @@ export class PanelCore extends HTMLElement {
   }
 
   // Coerce a stored numeric field for safe HTML-attribute interpolation.
+  // Clock time in the format of the user's profile, from minutes since
+  // midnight or a stored "HH:MM" (shown as is when it is not a time).
+  _clock(value) {
+    const min = typeof value === "number" ? value : parseClock(value);
+    return min === null ? String(value ?? "") : clockText(min, this._amPm);
+  }
+
   // Returns a finite number, otherwise the fallback (empty string by default).
   // Defense-in-depth against hand-edited .storage files (WS schema already
   // enforces numerics on write).

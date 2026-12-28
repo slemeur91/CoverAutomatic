@@ -1,5 +1,6 @@
 // CoverAutomatic panel -- Rule conditions: groups, cards, parameters, live preview.
 // Mixin of CoverAutomaticPanel (see cover-automatic-panel.js).
+import { clockText, parseClock, storedTime } from "./time.js";
 import { MAX_CONDITION_GROUPS, CONDITION_PARAMS, CONDITION_MENU, CONTEXT_DEPENDENT_TYPES } from "./constants.js";
 
 export const ConditionsMixin = (Base) => class extends Base {
@@ -146,7 +147,7 @@ export const ConditionsMixin = (Base) => class extends Base {
         const d = Math.abs(Number(p.delta) || 0);
         return this._optionLabel("operator", p.operator === "warmer" ? "warmer" : "cooler") + (d ? " (≥ " + d + " °C)" : "");
       }
-      case "time_between": return (p.start_time || "") + " – " + (p.end_time || "");
+      case "time_between": return this._clock(storedTime(p, "start_time")) + " – " + this._clock(storedTime(p, "end_time"));
       case "state_is": return (p.entity_id ? this._haEntityName(p.entity_id) : "?") + " = " + (p.state ?? "");
       case "numeric_state": return (p.entity_id ? this._haEntityName(p.entity_id) : "?") + (p.operator === "below" ? " < " : " > ") + (p.value ?? "");
       case "weather_is": {
@@ -232,7 +233,7 @@ export const ConditionsMixin = (Base) => class extends Base {
           }
           html += '</div>';
         } else if (p.type === "time") {
-          html += `<input type="time" value="${this._esc(String(val))}" data-action="cond-param" data-rule="${this._esc(rule.id)}" data-idx="${idx}" data-key="${p.key}">`;
+          html += `<input type="text" data-time autocomplete="off" spellcheck="false" value="${this._esc(this._clock(storedTime(cond.params, p.key) || val))}" data-action="cond-param" data-rule="${this._esc(rule.id)}" data-idx="${idx}" data-key="${p.key}">`;
         } else if (p.type === "dayselect") {
           const ALL_DAYS = ["mon","tue","wed","thu","fri","sat","sun"];
           const selected = Array.isArray(val) ? val : p.default;
@@ -431,6 +432,8 @@ export const ConditionsMixin = (Base) => class extends Base {
     switch (res.kind) {
       case "temp": return v + " °C";
       case "elevation": return v + "°";
+      case "time":
+      case "sun_time": return this._clock(v);
       case "weather": return this._i18nOr("weather_" + String(v).replace(/-/g, "_"), String(v));
       case "day": return this._i18nOr("day_" + v, String(v));
       case "workday": return this._i18nOr("opt_" + v, String(v));
@@ -571,7 +574,8 @@ export const ConditionsMixin = (Base) => class extends Base {
       (i) => (i === idxInt ? null : i > idxInt ? i - 1 : i));
   }
 
-  _updateConditionParam(el) {
+  // committed: the field was left (or Enter), not just typed in
+  _updateConditionParam(el, committed = false) {
     const ruleId = el.dataset.rule;
     const idx = parseInt(el.dataset.idx, 10);
     const key = el.dataset.key;
@@ -587,6 +591,17 @@ export const ConditionsMixin = (Base) => class extends Base {
         }
         this._setInputInvalid(el, null);
         val = n;
+      } else if (el.hasAttribute("data-time")) {
+        // Both formats can be typed; stored as "HH:MM". A half-typed time
+        // keeps the previous value, and is only marked once the field is left.
+        const min = parseClock(val);
+        if (min === null) {
+          if (committed) this._setInputInvalid(el, this._t("input_invalid_time"));
+          return;
+        }
+        this._setInputInvalid(el, null);
+        if (committed) el.value = this._clock(min);
+        val = clockText(min, false);
       }
       if (!rule.conditions[idx].params) rule.conditions[idx].params = {};
       rule.conditions[idx].params[key] = val;

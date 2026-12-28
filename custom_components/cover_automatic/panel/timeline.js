@@ -5,13 +5,10 @@
 // today, true / "maybe" / false. The other conditions (presence, weather,
 // temperature...) are always "maybe". Display only: the engine decides.
 
+import { hourText, parseClock, storedTime } from "./time.js";
+
 const DAY = 1440; // minutes
 const pct = (min) => (min / DAY * 100).toFixed(2) + "%";
-const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const parseTime = (value) => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
-  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
-};
 const all = (vals) => (vals.includes(false) ? false : vals.every(v => v === true) ? true : "maybe");
 const any = (vals) => (vals.includes(true) ? true : vals.every(v => v === false) ? false : "maybe");
 
@@ -36,8 +33,8 @@ export const TimelineMixin = (Base) => class extends Base {
   _condDayTest(rule, cond) {
     const p = cond.params || {};
     if (cond.type === "time_between") {
-      const from = parseTime(p.start_time || p.start || "00:00");
-      const to = parseTime(p.end_time || p.end || "23:59");
+      const from = parseClock(storedTime(p, "start_time") || "00:00");
+      const to = parseClock(storedTime(p, "end_time") || "23:59");
       if (from === null || to === null) return null;
       // End minute included; same start and end = all day
       if (from === to) return () => true;
@@ -83,7 +80,7 @@ export const TimelineMixin = (Base) => class extends Base {
     if (!targets.length) return null;
     const windows = targets.map(c => {
       const live = (this._config.live_facades || {})[params.facade || c.facade_id] || {};
-      return [parseTime(live.sun_entry), parseTime(live.sun_exit)];
+      return [parseClock(live.sun_entry), parseClock(live.sun_exit)];
     });
     return (m) => {
       const lit = windows.filter(([a, b]) => a !== null && b !== null && m >= a && m < b).length;
@@ -128,17 +125,17 @@ export const TimelineMixin = (Base) => class extends Base {
   }
 
   _segmentsText(segs) {
-    return segs.map(s => `${hhmm(s.from)}–${hhmm(s.to - 1)}`).join(", ");
+    return segs.map(s => `${this._clock(s.from)}–${this._clock(s.to - 1)}`).join(", ");
   }
 
   /* ---------- Drawing ---------- */
   _dayTicks() {
-    return `<div class="tl-ticks" aria-hidden="true">${[0, 6, 12, 18, 24].map(h => `<span style="left:${pct(h * 60)}">${h}h</span>`).join("")}</div>`;
+    return `<div class="tl-ticks" aria-hidden="true">${[0, 6, 12, 18, 24].map(h => `<span style="left:${pct(h * 60)}">${hourText(h, this._amPm)}</span>`).join("")}</div>`;
   }
 
   _nowMark() {
     const now = this._nowMinute();
-    return `<span class="tl-now" style="left:${pct(now)}" title="${this._esc(this._t("timeline_now") + " " + hhmm(now))}"></span>`;
+    return `<span class="tl-now" style="left:${pct(now)}" title="${this._esc(this._t("timeline_now") + " " + this._clock(now))}"></span>`;
   }
 
   // One line: name on the left, bar on the right (cls: colour of the bar)
@@ -159,7 +156,7 @@ export const TimelineMixin = (Base) => class extends Base {
       const offset = this._condSummary(cond);
       if (offset) label += " " + offset;
       const at = (this._config.sun_times || {})[SUN_CONDITIONS[cond.type][0]] + Number(cond.params?.offset ?? 0);
-      if (Number.isFinite(at)) label += ` (${hhmm(((Math.round(at) % DAY) + DAY) % DAY)})`;
+      if (Number.isFinite(at)) label += ` (${this._clock(((Math.round(at) % DAY) + DAY) % DAY)})`;
     }
     return label;
   }
@@ -262,7 +259,7 @@ export const TimelineMixin = (Base) => class extends Base {
     const now = this._nowMinute();
     this.shadowRoot?.querySelectorAll(".tl-now").forEach(el => {
       el.style.left = pct(now);
-      el.title = this._t("timeline_now") + " " + hhmm(now);
+      el.title = this._t("timeline_now") + " " + this._clock(now);
     });
   }
 };

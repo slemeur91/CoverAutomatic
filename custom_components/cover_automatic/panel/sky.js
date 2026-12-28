@@ -2,6 +2,8 @@
 // Sun and moon positions from the usual low-precision formulas (accurate to a
 // fraction of a degree, enough for a drawing).
 
+import { clockText, hourText } from "./time.js";
+
 const RAD = Math.PI / 180;
 const DAY_MS = 86400000;
 const J1970 = 2440588;
@@ -119,7 +121,6 @@ export function facadeWindows(f, samples) {
 
 export const FACADE_PALETTE = ["#4e9af1", "#f2994a", "#27ae60", "#eb5757", "#9b51e0", "#2d9cdb", "#d4a017", "#8d6e63", "#16a085", "#e056a0"];
 
-export const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
 function moonGlyph(x, y, r, phase) {
   const k = Math.cos(2 * Math.PI * phase);
@@ -137,7 +138,7 @@ function moonGlyph(x, y, r, phase) {
  * outer ring, zenith at the centre), today's sun path, sun, moon, the house
  * in the middle and coloured arcs around the horizon.
  * opts: { samples, sunNow:{azimuth,elevation}, moonNow, moonPhase,
- *   labels:{n,e,s,w}, arcs:[{from, sweep, color, ring, width}], house:{rotation} }
+ *   amPm, labels:{n,e,s,w}, arcs:[{from, sweep, color, ring, width}], house:{rotation} }
  */
 export function renderSkyCompass(opts) {
   const R = 112, ringStep = 9, rings = Math.max(0, ...opts.arcs.map((a) => a.ring + 1));
@@ -180,7 +181,7 @@ export function renderSkyCompass(opts) {
       if (p.min % 60 !== 0) continue;
       const [x, y] = pt(p.azimuth, rOf(p.elevation));
       svg += `<circle cx="${x}" cy="${y}" r="1.8" fill="var(--ca-sun, #f5b400)"/>`;
-      if (p.min % 180 === 0) svg += `<text x="${x}" y="${y + 11}" text-anchor="middle" font-size="8" fill="var(--secondary-text-color)">${hhmm(p.min).slice(0, 2)}h</text>`;
+      if (p.min % 180 === 0) svg += `<text x="${x}" y="${y + 11}" text-anchor="middle" font-size="8" fill="var(--secondary-text-color)">${opts.amPm ? hourText(p.min / 60, true) : String(p.min / 60).padStart(2, "0") + "h"}</text>`;
     }
   }
   if (opts.moonNow) {
@@ -206,10 +207,13 @@ export function renderSkyCompass(opts) {
 /**
  * Today's sun: elevation curve over the day, current time, and one strip per
  * facade with the times the sun is on it. opts: { samples, nowMin, sunNow,
- * facades (with windows, color, name), labels:{now} }
+ * facades (with windows, color, name), labels:{now}, amPm }
  */
 export function renderSunToday(opts) {
-  const W = 720, padL = 130, padR = 110, top = 12, chartH = 150;
+  const texts = opts.facades.map((f) => f.windows.map(([a, b]) => `${clockText(a, opts.amPm)}–${clockText(b, opts.amPm)}`).join(", "));
+  // Room for the longest hours on the right (AM/PM, sun in two parts)
+  const padR = Math.max(110, 16 + 5.8 * Math.max(0, ...texts.map((t) => t.length)));
+  const W = 720, padL = 130, top = 12, chartH = 150;
   const stripH = 20, stripGap = 4;
   const n = opts.facades.length;
   const H = top + chartH + 26 + n * (stripH + stripGap) + 4;
@@ -230,7 +234,7 @@ export function renderSunToday(opts) {
   }
   for (let h = 0; h <= 24; h += 3) {
     svg += `<line x1="${x(h * 60)}" y1="${top}" x2="${x(h * 60)}" y2="${top + chartH}" stroke="var(--divider-color)" stroke-width="0.5" opacity="0.6"/>`;
-    svg += `<text x="${x(h * 60)}" y="${top + chartH + 14}" text-anchor="middle" font-size="10" fill="var(--secondary-text-color)">${String(h).padStart(2, "0")}:00</text>`;
+    svg += `<text x="${x(h * 60)}" y="${top + chartH + 14}" text-anchor="middle" font-size="10" fill="var(--secondary-text-color)">${opts.amPm ? hourText(h, true) : String(h).padStart(2, "0") + ":00"}</text>`;
   }
   // Night shading below the horizon line
   svg += `<rect x="${padL}" y="${y(0)}" width="${W - padL - padR}" height="${negH}" fill="var(--secondary-text-color)" opacity="0.06"/>`;
@@ -255,7 +259,7 @@ export function renderSunToday(opts) {
     for (const [a, b] of f.windows) {
       svg += `<rect x="${x(a)}" y="${sy + 2}" width="${Math.max(2, x(b) - x(a))}" height="${stripH - 4}" rx="3" fill="${f.color}" opacity="0.85"/>`;
     }
-    const times = f.windows.length ? f.windows.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(", ") : opts.labels.noSun;
+    const times = texts[opts.facades.indexOf(f)] || opts.labels.noSun;
     svg += `<text x="${W - padR + 8}" y="${sy + stripH / 2 + 4}" font-size="10.5" fill="var(--${f.windows.length ? "primary" : "secondary"}-text-color)" style="font-variant-numeric: tabular-nums">${times}</text>`;
     sy += stripH + stripGap;
   }

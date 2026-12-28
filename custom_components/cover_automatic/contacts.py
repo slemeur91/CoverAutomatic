@@ -448,15 +448,23 @@ class ContactsMixin:
         """Raw position the cover is travelling to on our command, None when still.
 
         The position it reports meanwhile is a stale or mid-travel value.
+        None as well once the cover was moved elsewhere or stopped by hand.
         """
         expected = self._last_positions.get(entity_id)
         if entity_id not in self._pending_settle or expected is None or self._arrived(entity_id):
+            return None
+        if self._left_our_move(entity_id):
             return None
         state = self.hass.states.get(entity_id)
         if state is not None and state.state in ("opening", "closing"):
             return expected
         since = common.time_mod.monotonic() - self._last_command_time.get(entity_id, 0)
         return expected if since < self._settle_time(entity_id) else None
+
+    def _left_our_move(self, entity_id: str) -> bool:
+        """Whether the cover left the move of our last command (see _record_departure)."""
+        left_at = self._runtime_dict("_left_target").get(entity_id)
+        return left_at is not None and left_at == self._last_command_time.get(entity_id, 0)
 
     def _logical_under_way(self, entity_id: str, cover_raw: dict[str, Any]) -> int | None:
         """_position_under_way on the rules' scale (inverted covers mirrored)."""
@@ -472,13 +480,14 @@ class ContactsMixin:
         expected position made the end of our own move look like a manual
         command, and the cover was paused. The commanded position is kept
         instead; the post-settle check then syncs to where it really stopped.
-        A cover already there is not waited for: its rule applies at once.
+        A cover already there, or moved elsewhere by hand meanwhile, is not
+        waited for: its rule applies at once.
         """
         position = self._position_under_way(entity_id)
         if position is not None:
             _LOGGER.debug("[%s] Status changed during our move: %s%% still expected", entity_id, position)
             return
-        if self._arrived(entity_id):
+        if self._arrived(entity_id) or self._left_our_move(entity_id):
             self._pending_settle.discard(entity_id)
         self._update_last_position_from_state(entity_id)
 

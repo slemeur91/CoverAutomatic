@@ -5,6 +5,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.10.1] - 2026-12-28
+
+### Changed
+
+- The start and end time of the "Time between" condition are now typed in a text field instead of the browser's time picker. Both `20:00` and `8:00 PM` are accepted; an invalid time is marked and cannot be saved.
+
+### Fixed
+
+- Times follow the "Time format" of the Home Assistant profile (language, system, 12 or 24 hours) everywhere in the panel: time fields, condition summaries and live values, time bars, sun drawings and log. The time fields followed the language of the browser (AM/PM with Home Assistant in English (GB), [#10](https://github.com/slemeur91/CoverAutomatic/issues/10)) and the log ignored the profile setting. Rules are still stored in 24 h and work as before.
+- Sun today (Settings > House): the hours of a facade lit twice a day were cut off on the right.
+- Cover paused, moved or stopped by hand, then resumed within the settle time of our last command: it was paused again instead of following its rule (since 2.10.0).
+- Rule editor: with an invalid number or time in a condition and no other change, Cancel and Save stayed greyed out. They can now be used, and the reason is shown below the field.
+- Very old "Time between" conditions (`start` / `end`): the editor showed 08:00 – 20:00 instead of their real times. The rules themselves were applied correctly.
+
 ## [2.10.0] - 2026-12-26
 
 ### Added

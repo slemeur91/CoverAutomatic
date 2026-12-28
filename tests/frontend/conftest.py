@@ -98,8 +98,8 @@ def mount(browser: Any, base_url: str) -> Iterator[Callable[..., Mounted]]:
     mounted: list[Mounted] = []
 
     def _mount(lang: str = "fr", mode: str = "panel", init_script: str | None = None,
-               width: int = 1280, height: int = 900) -> Mounted:
-        ctx = browser.new_context(viewport={"width": width, "height": height})
+               width: int = 1280, height: int = 900, time: str = "language", locale: str = "en-US") -> Mounted:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, locale=locale)
         contexts.append(ctx)
         # Only the local server is reachable; the update check gets a canned answer
         ctx.route("https://api.github.com/**", lambda route: route.fulfill(
@@ -111,7 +111,7 @@ def mount(browser: Any, base_url: str) -> Iterator[Callable[..., Mounted]]:
         m = Mounted(page)
         if init_script:
             page.add_init_script(init_script)
-        page.goto(f"{base_url}{HARNESS}?lang={lang}&mode={mode}")
+        page.goto(f"{base_url}{HARNESS}?lang={lang}&mode={mode}&time={time}")
         page.wait_for_function("window.__ready === true")
         page.wait_for_timeout(300)
         mounted.append(m)

@@ -778,6 +778,12 @@ export const RulesMixin = (Base) => class extends Base {
     return norm(this._buildRulePayload(d.id, d.rule)) !== norm(this._buildRulePayload(d.id, saved));
   }
 
+  // Something to cancel or save: a change, or a field that cannot be saved
+  // (its last valid value is still in the draft)
+  _ruleEditorTouched() {
+    return this._ruleDraftDirty() || !!this.shadowRoot?.querySelector(".rule-editor.expanded .input-invalid");
+  }
+
   // Cancel and Save of the open rule: usable only once something changed
   _refreshRuleActions() {
     const d = this._ruleDraft;
@@ -786,14 +792,14 @@ export const RulesMixin = (Base) => class extends Base {
     const id = CSS.escape(d.id);
     const buttons = root.querySelectorAll(`[data-action="rule-cancel"][data-id="${id}"], [data-action="rule-save"][data-id="${id}"]`);
     if (!buttons.length) return;
-    const usable = !this._ruleSaving && this._ruleDraftDirty();
+    const usable = !this._ruleSaving && this._ruleEditorTouched();
     for (const btn of buttons) btn.disabled = !usable;
     this._refreshRuleTimeline();
   }
 
   // Cancel: back to the saved rule, editor kept open (after confirmation)
   _onRuleCancel(ruleId) {
-    if (!this._ruleDraftDirty()) return;
+    if (!this._ruleEditorTouched()) return;
     this._showConfirm(this._t("rule_cancel_confirm"), () => {
       this._setExpandedRule(ruleId);
       // The editor still shows the edits: not read back into the new draft

@@ -243,11 +243,33 @@ class MotionMixin:
                     "position": new_pos,
                     "after": round(common.time_mod.monotonic() - sent_at, 1),
                 }
+        if new_pos is not None:
+            self._record_departure(entity_id, old_state if old_usable else None, old_pos, new_state, new_pos)
         move = self._move_start.get(entity_id)
         if move is not None and (
             moving or (new_pos is not None and abs(new_pos - move[1]) > MANUAL_OVERRIDE_TOLERANCE)
         ):
             self._runtime_set("_moved_since_command").add(entity_id)
+
+    def _record_departure(
+        self, entity_id: str, old_state: Any, old_pos: int | None, new_state: Any, new_pos: int
+    ) -> None:
+        """Note a cover that no longer heads for the position we commanded.
+
+        Moved or moving the other way, or stopped before the end: somebody
+        else took over (see _position_under_way). Forgotten as soon as it
+        heads for that position again, or with the next command.
+        """
+        expected = self._last_positions.get(entity_id)
+        if entity_id not in self._pending_settle or expected is None or old_state is None or old_pos is None:
+            return
+        left = self._runtime_dict("_left_target")
+        before, after = abs(old_pos - expected), abs(new_pos - expected)
+        towards = "opening" if new_pos < expected else "closing"
+        if after <= MANUAL_OVERRIDE_TOLERANCE or after < before or new_state.state == towards:
+            left.pop(entity_id, None)
+        elif after > before or new_state.state in ("opening", "closing") or old_state.state in ("opening", "closing"):
+            left[entity_id] = self._last_command_time.get(entity_id, 0)
 
     def _data_raw_target(
         self, entity_id: str, cover_raw: dict[str, Any], status: CoverStatus

@@ -303,7 +303,7 @@ export const FacadesMixin = (Base) => class extends Base {
       }
       arcs.push({ from: bearing - 90 + houseRot, sweep: 180, color, ring, width: 0, opacity: 0, label: this._esc(this._t(letter[dir])) });
     }
-    const svg = sky.renderSkyCompass({
+    const svg = sky.renderSkyCompass({ amPm: this._amPm,
       samples: d.samples, sunNow: d.sunNow, moonNow: d.moonNow, moonPhase: d.moon.phase, arcs,
       house: { rotation: houseRot },
       labels: { n: this._esc(this._t("compass_n")), e: this._esc(this._t("compass_e")), s: this._esc(this._t("compass_s")), w: this._esc(this._t("compass_w")) },
@@ -333,7 +333,7 @@ export const FacadesMixin = (Base) => class extends Base {
     if (d.sunNow) {
       const rise = d.samples.find((p, i) => i && d.samples[i - 1].elevation < 0 && p.elevation >= 0);
       const set = d.samples.find((p, i) => i && d.samples[i - 1].elevation >= 0 && p.elevation < 0);
-      const hm = (p) => (p ? sky.hhmm(p.min) : "\u2013");
+      const hm = (p) => (p ? this._clock(p.min) : "\u2013");
       html += head("var(--ca-sun)", this._t("sky_sun"));
       html += info(this._t("sky_azimuth"), `${this._skyNum(d.sunNow.azimuth)}°`);
       html += info(this._t("sky_elevation"), `${this._skyNum(d.sunNow.elevation)}°`);
@@ -364,7 +364,7 @@ export const FacadesMixin = (Base) => class extends Base {
       date = d.now.toLocaleDateString();
     }
     return `<div class="sun-today-head"><span>${this._esc(this._t("sun_today_title"))}</span><span>${this._esc(date)}</span></div>
-      ${sky.renderSunToday({ samples: d.samples, nowMin: d.nowMin, sunNow: d.sunNow, facades, labels: { noSun: this._esc(this._t("facade_no_sun_today")) } })}`;
+      ${sky.renderSunToday({ samples: d.samples, nowMin: d.nowMin, sunNow: d.sunNow, facades, amPm: this._amPm, labels: { noSun: this._esc(this._t("facade_no_sun_today")) } })}`;
   }
 
   // New sun or moon position (sun.sun changed): redraw the sky parts of the

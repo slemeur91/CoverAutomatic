@@ -56,7 +56,7 @@ export const LogMixin = (Base) => class extends Base {
     html += '</tr></thead><tbody>';
 
     for (const e of entries) {
-      const time = new Date(e.ts * 1000).toLocaleString(this._hass?.language || undefined);
+      const time = new Date(e.ts * 1000).toLocaleString(this._hass?.language || undefined, { hourCycle: this._amPm ? "h12" : "h23" });
       const typeLabel = this._t("log_type_" + e.type) || e.type;
       const coverName = e.entity_id ? this._getCoverName(e.entity_id) : "–";
       const typeClass = e.type === "wind" ? "status-wind_protected" : e.type === "status" ? "status-paused"

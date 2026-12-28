@@ -123,3 +123,46 @@ def test_resume_of_a_still_cover_takes_its_position(travel, coordinator) -> None
     coordinator._cover_states[E] = CoverStatus.PAUSED
     coordinator.resume_cover(E)
     assert travel.expected() == 40
+
+
+def _moved(travel, coordinator, mock_hass, *steps) -> None:
+    """Successive reports (position, state) of the cover, through the state handler."""
+    for position, state in steps:
+        old = mock_hass.states.get(E)
+        travel.report(position, state)
+        coordinator._handle_cover_state_change(E, old, mock_hass.states.get(E))
+
+
+# On the rules' scale: closing for a normal cover, commanded from 100 to 0
+@pytest.mark.asyncio
+@pytest.mark.parametrize("steps", [
+    [(50, None), (0, None), (70, None)],  # closed, then opened by hand
+    [(50, None), (70, None)],  # turned back on the way
+    [(50, "down"), (50, None)],  # stopped on the way
+    [(50, "down"), (55, "up")],  # still opening by hand
+])
+async def test_resume_after_a_move_by_hand_follows_the_position(travel, coordinator, mock_hass, steps) -> None:
+    inverted = travel.raw["inverted"]
+    states = {None: "open", "down": "opening" if inverted else "closing", "up": "closing" if inverted else "opening"}
+    travel.report(100)
+    travel.commanded(0)
+    coordinator._cover_states[E] = CoverStatus.PAUSED
+    _moved(travel, coordinator, mock_hass, *[(p, states[s]) for p, s in steps])
+    coordinator.resume_cover(E)
+    last = steps[-1][0]
+    assert travel.expected() == last
+    assert not await travel.after_travel(last, last)
+
+
+@pytest.mark.parametrize("steps", [
+    [(80, None), (40, None)],  # gateway without opening / closing
+    [(60, "down"), (60, None), (40, "down")],  # short stop, on its way again
+])
+def test_resume_on_the_way_keeps_the_command(travel, coordinator, mock_hass, steps) -> None:
+    down = "opening" if travel.raw["inverted"] else "closing"
+    travel.report(100)
+    travel.commanded(0)
+    coordinator._cover_states[E] = CoverStatus.PAUSED
+    _moved(travel, coordinator, mock_hass, *[(p, down if s else "open") for p, s in steps])
+    coordinator.resume_cover(E)
+    assert travel.expected() == 0
