@@ -289,3 +289,17 @@ async def test_given_up_until_a_resend_or_the_window(house, coordinator) -> None
     assert await house.cycle(0) == []
     house.window("vent_sensor")
     assert house.sent == [30]
+
+
+@pytest.mark.asyncio
+async def test_lost_closing_command_and_window_sensor_unavailable(house, coordinator) -> None:
+    """Possibly open window: not closed, not paused, closed once the sensor is back."""
+    house.raw["lock_sensor"] = W
+    house.states[E] = MockState("open", {"current_position": 100})
+    coordinator._last_positions[E] = 100
+    assert await house.cycle(0) == [0]
+    house.states[W] = MockState("unavailable")
+    assert await house.cycle(0) + await house.cycle(0) == []
+    assert coordinator._cover_states[E] == CoverStatus.AUTO
+    house.states[W] = MockState("off")
+    assert await house.cycle(0) == [0]

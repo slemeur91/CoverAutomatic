@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [2.11.1] - 2026-12-28
+
+### Changed
+
+- Internal: the function that applies the positions (complexity 32) is split into short ones (10 at most). No change in behavior.
+
+### Fixed
+
+- Closing command of a rule lost, then window sensor (lock) unavailable: the cover was paused as if it had been moved by hand. It now stays where it is, and the command is sent again once the sensor is back.
+- Sun today (Settings > House): the text "no sun today" was cut off on the right in French.
+
 ## [2.11.0] - 2026-12-28
 
 ### Added

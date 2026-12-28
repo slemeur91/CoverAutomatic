@@ -336,7 +336,10 @@ class MotionMixin:
             self._last_positions[entity_id] = current
             return True
         if self._blocked_by_unknown_lock(entity_id, cover_raw, target, current):
-            return False
+            # Window possibly open: not sent again now, the apply cycle does
+            # it once the sensor is back. Not a manual move either.
+            self._last_positions[entity_id] = current
+            return True
         return self._resend_command(entity_id, cover_raw, current, start_pos, target)
 
     def _resend_command(

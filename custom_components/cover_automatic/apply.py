@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from typing import Any
 
 from . import coordinator_common as common
@@ -24,6 +25,24 @@ from .models import CoverStatus
 
 # Same logger as the coordinator: the split does not change the log names
 _LOGGER = logging.getLogger(__package__ + ".coordinator")
+
+
+@dataclass(slots=True)
+class _RuleMove:
+    """What the rules ask of one cover in an apply cycle (raw positions)."""
+
+    entity_id: str
+    cover_data: dict[str, Any]
+    cover_raw: dict[str, Any]
+    state: Any
+    status: CoverStatus
+    safety: bool
+    delayed: bool  # random delay of the scenario still running
+    current: int
+    target: int
+    order: tuple[str | None, int]  # (winning rule id, target)
+    must_send: bool  # even if the cover seems to be in place
+    own_target_change: bool = False  # new target during our own move
 
 
 class ApplyMixin:
@@ -158,308 +177,364 @@ class ApplyMixin:
         async with self._apply_lock:
             await self._async_apply_positions_locked()
 
-    async def _async_apply_positions_locked(self) -> None:  # noqa: C901 -- complexity 32, to reduce (see CHANGELOG 2.1.3)
-        """Apply calculated positions (caller holds the apply lock)."""
+    async def _async_apply_positions_locked(self) -> None:
+        """Apply calculated positions (caller holds the apply lock).
+
+        Per cover: what the rules ask (_rule_move), whether it may be commanded
+        now (_may_command), the hysteresis (_held_by_hysteresis), the command.
+        """
         if not self.data or self._ha_stopping:
             return
 
         now = common.dt_util.now().timestamp()
-        stagger = self.storage.command_stagger
         command_sent = False
 
         for entity_id, cover_data in self.data.get("covers", {}).items():
-            # Use live status from _cover_states instead of snapshot
-            status = self._cover_states.get(entity_id, CoverStatus.AUTO)
-            # A safety rule also drives paused/manual/wind covers (never LOCKED)
-            safety = cover_data.get("safety") is True and status != CoverStatus.LOCKED
-            # Lost command of a lock, vent or wind protection
-            if self._check_protection(entity_id, status):
+            move = self._rule_move(entity_id, cover_data)
+            if move is None or not self._may_command(move) or self._held_by_hysteresis(move, now):
                 continue
-            # New rule in a scenario with a random delay: not applied yet
-            delayed = self._update_random_delay(entity_id, cover_data, status, safety)
-            if status not in (CoverStatus.AUTO, CoverStatus.VENTING) and not safety:
-                # A new protective/paused state supersedes a pending
-                # protective-exit bypass -- drop it so it cannot skip the
-                # time hysteresis on an unrelated move later.
-                self._post_protective_exit.discard(entity_id)
-                self._release_order(entity_id)
-                self._hysteresis_info[entity_id] = None
-                if cover_data.get("target_position") is not None:
-                    _LOGGER.debug("[%s] No command: status %s", entity_id, status.value)
-                continue
-
-            target = cover_data.get("target_position")
-            if target is None:
-                self._release_order(entity_id)
-                self._hysteresis_info[entity_id] = None
-                continue
-
-            cover_raw = self.storage.get_cover_raw(entity_id)
-            if cover_raw is None:
-                continue
-            # Integration reload pending or running: commanded again after it
-            if self._reload_held(entity_id):
-                continue
-
-            state = self.hass.states.get(entity_id)
-            if state is None or state.state in ("unavailable", "unknown"):
-                self._drop_resend(entity_id)
-                continue
-
-            # Skip covers that are physically moving. HmIP-style actuators keep
-            # reporting the pre-move position until travel finishes; for a long
-            # move whose travel time exceeds SETTLE_TIME, the override check
-            # below would misread that stale position as a manual override and
-            # falsely PAUSE the cover. _pending_settle is left intact so the
-            # post-settle sync runs once the cover reports its final position.
-            if state.state in ("opening", "closing"):
-                continue
-
-            current = self._raw_position(state)
-            if current is None:
-                continue
-
-            # Enforce vent minimum position (logical, before inversion)
-            original_target = target
-            if status == CoverStatus.VENTING:
-                vent_min = self._cover_val(cover_raw, "vent_position")
-                if target < vent_min:
-                    target = vent_min
-                    _LOGGER.debug("[%s] VENTING: clamped %d%% -> %d%% (vent min)", entity_id, original_target, target)
-
-            # Raw position from here on. Open/close-only covers: compare with
-            # 0 or 100, otherwise an intermediate target is re-commanded
-            # every cycle.
-            target = self._to_raw(entity_id, cover_raw, target)
-            # Cover not reporting its real position (option) or resend asked:
-            # command it even if it seems to be in place
-            order = (cover_data.get("matching_rule_id"), target)
-            must_send = self._must_send(entity_id, cover_raw, order)
-
-            # Our own target changed (rule / scenario / rule disabled / rule
-            # edited) while the cover is still travelling to the position this
-            # cycle commanded before. The stale position it reports is not a
-            # manual override: send the new target right away instead of
-            # waiting for the settle time and misreading the travel.
-            expected_before = self._last_positions.get(entity_id)
-            own_target_change = (
-                not delayed
-                and entity_id in self._pending_settle
-                and expected_before is not None
-                and self._last_sent_target.get(entity_id) == expected_before
-                and target != expected_before
-            )
-            if own_target_change:
-                _LOGGER.info(
-                    "[%s] Target changed during travel (%d%% -> %d%%), re-commanding",
-                    entity_id, expected_before, target,
-                )
-                self._pending_settle.discard(entity_id)
-
-            # A cover that moved a moment ago without reaching where we left
-            # it: wait until it is still before judging or commanding it.
-            # Its next reports either show a manual move (paused by the
-            # state handler) or our own slow move arriving -- commanding it
-            # now could send it back while someone is opening it.
-            if not safety and not own_target_change and self._moving_on_its_own(entity_id, current):
-                _LOGGER.debug("[%s] Cover moved a moment ago: waiting until it is still", entity_id)
-                continue
-
-            # Skip covers still settling after our commands (vent/lock moves, rule commands)
-            last_cmd_t = self._last_command_time.get(entity_id, 0)
-            if entity_id in self._pending_settle:
-                if (common.time_mod.monotonic() - last_cmd_t) < self._settle_time(entity_id):
-                    continue
-                # Settle time passed: check if position deviated significantly (manual override)
-                self._pending_settle.discard(entity_id)
-                expected_target = self._last_positions.get(entity_id)
-                settle_threshold = self._cover_val(cover_raw, "min_position_change")
-                if expected_target is not None and abs(current - expected_target) > settle_threshold:
-                    _LOGGER.debug(
-                        "[%s] Post-settle: large deviation %d%% vs expected %d%%",
-                        entity_id, current, expected_target,
-                    )
-                    # Not moved at all: lost command, resent (not a manual move)
-                    if self._resend_if_lost(entity_id, current):
-                        continue
-                    # Don't sync -- let override check below detect the manual move
-                else:
-                    self._last_positions[entity_id] = current
-                    self._sync_tilt_from_state(entity_id, state)
-                    _LOGGER.debug("[%s] Post-settle sync: position %d%%", entity_id, current)
-
-            # Detect manual override missed by state-change handler (e.g. during settle time)
-            expected = self._last_positions.get(entity_id)
-            if (
-                not own_target_change
-                and not safety
-                and expected is not None
-                and abs(current - expected) >= MANUAL_OVERRIDE_TOLERANCE
-                and (common.time_mod.monotonic() - self._last_command_time.get(entity_id, 0))
-                >= self._settle_time(entity_id)
-                and entity_id not in self._pending_settle
-                and status in (CoverStatus.AUTO, CoverStatus.VENTING)
-            ):
-                cover = self.storage.covers.get(entity_id)
-                if cover and cover.auto_enabled:
-                    details = self._override_details(entity_id, expected, current)
-                    _LOGGER.info(
-                        "[%s] Manual override detected in apply cycle (expected %d, got %d, "
-                        "first report after last command: %s %% after %s s)",
-                        entity_id, expected, current,
-                        details.get("first_position"), details.get("first_after"),
-                    )
-                    self.pause_cover(cover, details=details)
-                    continue
-
-            if delayed:
-                self._hysteresis_info[entity_id] = None
-                self._last_positions[entity_id] = current
-                self._sync_tilt_from_state(entity_id, state)
-                continue
-
-            # Window state unknown (lock sensor unavailable, e.g. after a
-            # restart): never lower the cover below its lock position.
-            # A cover whose position is not trusted counts as fully open.
-            fully_open = 0 if cover_raw.get("inverted", False) else 100
-            if self._blocked_by_unknown_lock(
-                entity_id, cover_raw, target, fully_open if must_send else current
-            ):
-                self._drop_resend(entity_id)
-                self._hysteresis_info[entity_id] = None
-                continue
-
-            # Check hysteresis: minimum position change
-            # Fully open/closed targets are honoured once even below
-            # min_change: otherwise a cover resting a few percent short of an
-            # end stop (e.g. 3% vs 0%) would never reach it. Once that end
-            # stop has been commanded, normal hysteresis applies again so a
-            # motor that settles at 1% is not re-commanded forever.
-            min_change = self._cover_val(cover_raw, "min_position_change")
-            position_diff = abs(current - target)
-            endpoint_pending = (
-                target in (0, 100)
-                and self._last_sent_target.get(entity_id) != target
-            )
-            # A safety rule's new target is sent once regardless of min_change
-            safety_pending = safety and self._last_sent_target.get(entity_id) != target
-            if (
-                0 < position_diff < min_change
-                and not endpoint_pending
-                and not safety_pending
-                and not must_send
-            ):
-                _LOGGER.debug(
-                    "Skipping %s: position change %d < min %d",
-                    entity_id, position_diff, min_change
-                )
-                self._hysteresis_info[entity_id] = "position"
-                self._last_positions[entity_id] = current
-                self._sync_tilt_from_state(entity_id, state)
-                # The position is close enough, but a tilt-only change of the
-                # rule must still reach the slats.
-                self._apply_rule_tilt(entity_id, cover_raw, cover_data, position_changed=False)
-                continue
-
-            # Check hysteresis: minimum time between changes.
-            # Skipped on rule change (semantic state change like Day -> Night)
-            # OR when the cover just exited a protective status (LOCKED /
-            # VENTING) -- otherwise a long min_time_between_changes leaves
-            # the cover at vent/lock position long after the sensor cleared.
-            min_time = self._cover_val(cover_raw, "min_time_between_changes")
-            last_change = cover_raw.get("last_position_change")
-            current_rule = cover_data.get("matching_rule_id")
-            rule_changed = (
-                entity_id in self._last_move_rule
-                and current_rule != self._last_move_rule[entity_id]
-            )
-            status_just_reset = entity_id in self._post_protective_exit
-            if (
-                position_diff > 0
-                and last_change
-                and (now - last_change) < min_time
-                and not rule_changed
-                and not status_just_reset
-                and not own_target_change
-                and not safety
-                and not must_send
-            ):
-                _LOGGER.debug(
-                    "Skipping %s: only %ds since last change (min %ds)",
-                    entity_id, int(now - last_change), min_time
-                )
-                self._hysteresis_info[entity_id] = "time"
-                self._last_positions[entity_id] = current
-                self._sync_tilt_from_state(entity_id, state)
-                self._apply_rule_tilt(entity_id, cover_raw, cover_data, position_changed=False)
-                continue
-            # Past the time-hysteresis check: consume the one-shot bypass.
-            self._post_protective_exit.discard(entity_id)
-
-            position_changed = current != target or must_send
+            position_changed = move.current != move.target or move.must_send
             if position_changed:
-                if command_sent and stagger > 0:
-                    await asyncio.sleep(stagger)
-                    # The status may have changed during the stagger (manual
-                    # pause, window opened, wind): don't send a stale command.
-                    if (
-                        (not safety and (self._wind_applies_to(entity_id) or not self.storage.enabled))
-                        or self._cover_states.get(entity_id, CoverStatus.AUTO) != status
-                    ):
-                        _LOGGER.debug(
-                            "[%s] Status changed during stagger, skipping command", entity_id
-                        )
-                        continue
-                resent = current == target
-                _LOGGER.info(
-                    "[%s] Moving %d%% -> %d%%%s", entity_id, current, target,
-                    " (sent again)" if resent else "",
-                )
-                self._order_sent(entity_id, order)
-                self._hysteresis_info[entity_id] = None
-                self._last_positions[entity_id] = target
-                self._last_sent_target[entity_id] = target
-                self._last_command_time[entity_id] = common.time_mod.monotonic()
-                self._forget_protection(entity_id)
-                self._move_start[entity_id] = (common.time_mod.monotonic(), current, target)
-                self._runtime_set("_moved_since_command").discard(entity_id)
-                self._last_move_rule[entity_id] = cover_data.get("matching_rule_id")
-                self._pending_settle.add(entity_id)
-                # A new command: lost-command resends start from zero
-                if self._lost_command_retries:
-                    self._lost_command_retries.pop(entity_id, None)
-                self._log(
-                    LOG_EVENT_POSITION, entity_id,
-                    f"{target}% sent again" if resent else f"{current}% -> {target}%",
-                    {"key": "position_resent" if resent else "position", "from": current, "to": target,
-                     "rule_id": cover_data.get("matching_rule_id")},
-                )
-                rule_id = cover_data.get("matching_rule_id")
-                rule_obj = self.storage.rules.get(rule_id) if rule_id else None
-                if resent:
-                    logbook_msg = i18n.text(self.hass, "resent", to_pos=target)
-                elif rule_obj:
-                    logbook_msg = i18n.text(
-                        self.hass, "moved_rule",
-                        from_pos=current, to_pos=target, rule=rule_obj.name,
-                    )
-                else:
-                    logbook_msg = i18n.text(
-                        self.hass, "moved", from_pos=current, to_pos=target
-                    )
-                self._logbook(
-                    logbook_msg,
-                    entity_id,
-                )
-                await self._async_send_position(entity_id, target)
-                self.storage.update_cover_last_change(entity_id, now)
+                if command_sent and not await self._stagger(move):
+                    continue
+                await self._command_move(move, now)
                 command_sent = True
             else:
                 self._hysteresis_info[entity_id] = None
-                self._last_positions[entity_id] = current
-                self._sync_tilt_from_state(entity_id, state)
+                self._accept_position(move)
 
-            self._apply_rule_tilt(entity_id, cover_raw, cover_data, position_changed)
+            self._apply_rule_tilt(entity_id, move.cover_raw, cover_data, position_changed)
+
+    def _rule_move(self, entity_id: str, cover_data: dict[str, Any]) -> _RuleMove | None:
+        """What the rules ask of a cover, None when they do not command it now."""
+        # Use live status from _cover_states instead of snapshot
+        status = self._cover_states.get(entity_id, CoverStatus.AUTO)
+        # A safety rule also drives paused/manual/wind covers (never LOCKED)
+        safety = cover_data.get("safety") is True and status != CoverStatus.LOCKED
+        # Lost command of a lock, vent or wind protection
+        if self._check_protection(entity_id, status):
+            return None
+        # New rule in a scenario with a random delay: not applied yet
+        delayed = self._update_random_delay(entity_id, cover_data, status, safety)
+        target = cover_data.get("target_position")
+        if status not in (CoverStatus.AUTO, CoverStatus.VENTING) and not safety:
+            # A new protective/paused state supersedes a pending
+            # protective-exit bypass -- drop it so it cannot skip the
+            # time hysteresis on an unrelated move later.
+            self._post_protective_exit.discard(entity_id)
+            self._release_order(entity_id)
+            self._hysteresis_info[entity_id] = None
+            if target is not None:
+                _LOGGER.debug("[%s] No command: status %s", entity_id, status.value)
+            return None
+
+        if target is None:
+            self._release_order(entity_id)
+            self._hysteresis_info[entity_id] = None
+            return None
+
+        cover_raw = self.storage.get_cover_raw(entity_id)
+        # Integration reload pending or running: commanded again after it
+        if cover_raw is None or self._reload_held(entity_id):
+            return None
+
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in ("unavailable", "unknown"):
+            self._drop_resend(entity_id)
+            return None
+
+        # Skip covers that are physically moving. HmIP-style actuators keep
+        # reporting the pre-move position until travel finishes; for a long
+        # move whose travel time exceeds SETTLE_TIME, the override check
+        # (_moved_by_hand) would misread that stale position as a manual
+        # override and falsely PAUSE the cover. _pending_settle is left intact
+        # so the post-settle sync runs once the cover reports its final position.
+        if state.state in ("opening", "closing"):
+            return None
+
+        current = self._raw_position(state)
+        if current is None:
+            return None
+
+        target = self._rule_raw_target(entity_id, cover_raw, target, status)
+        # Cover not reporting its real position (option) or resend asked:
+        # command it even if it seems to be in place
+        order = (cover_data.get("matching_rule_id"), target)
+        return _RuleMove(
+            entity_id=entity_id, cover_data=cover_data, cover_raw=cover_raw, state=state,
+            status=status, safety=safety, delayed=delayed, current=current, target=target,
+            order=order, must_send=self._must_send(entity_id, cover_raw, order),
+        )
+
+    def _rule_raw_target(
+        self, entity_id: str, cover_raw: dict[str, Any], target: int, status: CoverStatus
+    ) -> int:
+        """Raw position to command for a rule's position."""
+        # Enforce vent minimum position (logical, before inversion)
+        if status == CoverStatus.VENTING:
+            vent_min = self._cover_val(cover_raw, "vent_position")
+            if target < vent_min:
+                _LOGGER.debug("[%s] VENTING: clamped %d%% -> %d%% (vent min)", entity_id, target, vent_min)
+                target = vent_min
+        # Open/close-only covers: compare with 0 or 100, otherwise an
+        # intermediate target is re-commanded every cycle.
+        return self._to_raw(entity_id, cover_raw, target)
+
+    def _accept_position(self, move: _RuleMove) -> None:
+        """The position the cover reports becomes the expected one."""
+        self._last_positions[move.entity_id] = move.current
+        self._sync_tilt_from_state(move.entity_id, move.state)
+
+    def _may_command(self, move: _RuleMove) -> bool:
+        """Whether the cover may be commanded in this cycle.
+
+        Not while it moves or settles, after a manual move (paused here), a
+        lost command (sent again here), during the random delay of its rule or
+        when its window may be open.
+        """
+        entity_id = move.entity_id
+        # Our own target changed (rule / scenario / rule disabled / rule
+        # edited) while the cover is still travelling to the position this
+        # cycle commanded before. The stale position it reports is not a
+        # manual override: send the new target right away instead of
+        # waiting for the settle time and misreading the travel.
+        expected_before = self._last_positions.get(entity_id)
+        move.own_target_change = (
+            not move.delayed
+            and entity_id in self._pending_settle
+            and expected_before is not None
+            and self._last_sent_target.get(entity_id) == expected_before
+            and move.target != expected_before
+        )
+        if move.own_target_change:
+            _LOGGER.info(
+                "[%s] Target changed during travel (%d%% -> %d%%), re-commanding",
+                entity_id, expected_before, move.target,
+            )
+            self._pending_settle.discard(entity_id)
+
+        # A cover that moved a moment ago without reaching where we left
+        # it: wait until it is still before judging or commanding it.
+        # Its next reports either show a manual move (paused by the
+        # state handler) or our own slow move arriving -- commanding it
+        # now could send it back while someone is opening it.
+        if not move.safety and not move.own_target_change and self._moving_on_its_own(entity_id, move.current):
+            _LOGGER.debug("[%s] Cover moved a moment ago: waiting until it is still", entity_id)
+            return False
+
+        if self._settling(move) or self._moved_by_hand(move):
+            return False
+
+        if move.delayed:
+            self._hysteresis_info[entity_id] = None
+            self._accept_position(move)
+            return False
+
+        # Window state unknown (lock sensor unavailable, e.g. after a
+        # restart): never lower the cover below its lock position.
+        # A cover whose position is not trusted counts as fully open.
+        fully_open = 0 if move.cover_raw.get("inverted", False) else 100
+        if self._blocked_by_unknown_lock(
+            entity_id, move.cover_raw, move.target, fully_open if move.must_send else move.current
+        ):
+            self._drop_resend(entity_id)
+            self._hysteresis_info[entity_id] = None
+            return False
+        return True
+
+    def _settling(self, move: _RuleMove) -> bool:
+        """Whether the cover still settles after our last command (vent/lock moves, rule commands).
+
+        Once the settle time is over, a lost command is sent again (True) and
+        a cover close enough to its target is accepted where it is.
+        """
+        entity_id = move.entity_id
+        if entity_id not in self._pending_settle:
+            return False
+        last_command = self._last_command_time.get(entity_id, 0)
+        if (common.time_mod.monotonic() - last_command) < self._settle_time(entity_id):
+            return True
+        # Settle time passed: check if position deviated significantly (manual override)
+        self._pending_settle.discard(entity_id)
+        expected = self._last_positions.get(entity_id)
+        threshold = self._cover_val(move.cover_raw, "min_position_change")
+        if expected is not None and abs(move.current - expected) > threshold:
+            _LOGGER.debug(
+                "[%s] Post-settle: large deviation %d%% vs expected %d%%",
+                entity_id, move.current, expected,
+            )
+            # Not moved at all: lost command, resent (not a manual move).
+            # Else no sync: _moved_by_hand detects the manual move.
+            return self._resend_if_lost(entity_id, move.current)
+        self._accept_position(move)
+        _LOGGER.debug("[%s] Post-settle sync: position %d%%", entity_id, move.current)
+        return False
+
+    def _moved_by_hand(self, move: _RuleMove) -> bool:
+        """Pause a cover moved by hand, when the state handler missed it (settle time)."""
+        entity_id = move.entity_id
+        expected = self._last_positions.get(entity_id)
+        if (
+            move.own_target_change
+            or move.safety
+            or expected is None
+            or abs(move.current - expected) < MANUAL_OVERRIDE_TOLERANCE
+            or (common.time_mod.monotonic() - self._last_command_time.get(entity_id, 0))
+            < self._settle_time(entity_id)
+            or entity_id in self._pending_settle
+            or move.status not in (CoverStatus.AUTO, CoverStatus.VENTING)
+        ):
+            return False
+        cover = self.storage.covers.get(entity_id)
+        if not cover or not cover.auto_enabled:
+            return False
+        details = self._override_details(entity_id, expected, move.current)
+        _LOGGER.info(
+            "[%s] Manual override detected in apply cycle (expected %d, got %d, "
+            "first report after last command: %s %% after %s s)",
+            entity_id, expected, move.current,
+            details.get("first_position"), details.get("first_after"),
+        )
+        self.pause_cover(cover, details=details)
+        return True
+
+    def _held_by_hysteresis(self, move: _RuleMove, now: float) -> bool:
+        """Whether the minimum change or the minimum time holds the position back.
+
+        The position is then accepted, but a tilt-only change of the rule must
+        still reach the slats.
+        """
+        entity_id = move.entity_id
+        if self._change_too_small(move):
+            reason = "position"
+        elif self._change_too_soon(move, now):
+            reason = "time"
+        else:
+            # Past the time-hysteresis check: consume the one-shot bypass.
+            self._post_protective_exit.discard(entity_id)
+            return False
+        self._hysteresis_info[entity_id] = reason
+        self._accept_position(move)
+        self._apply_rule_tilt(entity_id, move.cover_raw, move.cover_data, position_changed=False)
+        return True
+
+    def _change_too_small(self, move: _RuleMove) -> bool:
+        """Hysteresis: minimum position change.
+
+        Fully open/closed targets are honoured once even below min_change:
+        otherwise a cover resting a few percent short of an end stop (e.g. 3%
+        vs 0%) would never reach it. Once that end stop has been commanded,
+        normal hysteresis applies again so a motor that settles at 1% is not
+        re-commanded forever.
+        """
+        min_change = self._cover_val(move.cover_raw, "min_position_change")
+        position_diff = abs(move.current - move.target)
+        # An end stop, or a safety rule's new target, is sent once regardless
+        pending = (move.target in (0, 100) or move.safety) and (
+            self._last_sent_target.get(move.entity_id) != move.target
+        )
+        if not 0 < position_diff < min_change or pending or move.must_send:
+            return False
+        _LOGGER.debug(
+            "Skipping %s: position change %d < min %d",
+            move.entity_id, position_diff, min_change
+        )
+        return True
+
+    def _change_too_soon(self, move: _RuleMove, now: float) -> bool:
+        """Hysteresis: minimum time between changes.
+
+        Skipped on rule change (semantic state change like Day -> Night) OR
+        when the cover just exited a protective status (LOCKED / VENTING) --
+        otherwise a long min_time_between_changes leaves the cover at
+        vent/lock position long after the sensor cleared.
+        """
+        entity_id = move.entity_id
+        min_time = self._cover_val(move.cover_raw, "min_time_between_changes")
+        last_change = move.cover_raw.get("last_position_change")
+        rule_changed = (
+            entity_id in self._last_move_rule
+            and move.order[0] != self._last_move_rule[entity_id]
+        )
+        if (
+            move.current == move.target
+            or not last_change
+            or (now - last_change) >= min_time
+            or rule_changed
+            or entity_id in self._post_protective_exit
+            or move.own_target_change
+            or move.safety
+            or move.must_send
+        ):
+            return False
+        _LOGGER.debug(
+            "Skipping %s: only %ds since last change (min %ds)",
+            entity_id, int(now - last_change), min_time
+        )
+        return True
+
+    async def _stagger(self, move: _RuleMove) -> bool:
+        """Wait between the commands of two covers; False when no longer valid.
+
+        The status may have changed meanwhile (manual pause, window opened,
+        wind): don't send a stale command.
+        """
+        stagger = self.storage.command_stagger
+        if stagger <= 0:
+            return True
+        entity_id = move.entity_id
+        await asyncio.sleep(stagger)
+        if (
+            (not move.safety and (self._wind_applies_to(entity_id) or not self.storage.enabled))
+            or self._cover_states.get(entity_id, CoverStatus.AUTO) != move.status
+        ):
+            _LOGGER.debug("[%s] Status changed during stagger, skipping command", entity_id)
+            return False
+        return True
+
+    async def _command_move(self, move: _RuleMove, now: float) -> None:
+        """Send the position of the rule, and remember it as the expected one."""
+        entity_id, current, target = move.entity_id, move.current, move.target
+        rule_id = move.order[0]
+        resent = current == target
+        _LOGGER.info(
+            "[%s] Moving %d%% -> %d%%%s", entity_id, current, target,
+            " (sent again)" if resent else "",
+        )
+        self._order_sent(entity_id, move.order)
+        self._hysteresis_info[entity_id] = None
+        self._last_positions[entity_id] = target
+        self._last_sent_target[entity_id] = target
+        self._last_command_time[entity_id] = common.time_mod.monotonic()
+        self._forget_protection(entity_id)
+        self._move_start[entity_id] = (common.time_mod.monotonic(), current, target)
+        self._runtime_set("_moved_since_command").discard(entity_id)
+        self._last_move_rule[entity_id] = rule_id
+        self._pending_settle.add(entity_id)
+        # A new command: lost-command resends start from zero
+        if self._lost_command_retries:
+            self._lost_command_retries.pop(entity_id, None)
+        self._log(
+            LOG_EVENT_POSITION, entity_id,
+            f"{target}% sent again" if resent else f"{current}% -> {target}%",
+            {"key": "position_resent" if resent else "position", "from": current, "to": target,
+             "rule_id": rule_id},
+        )
+        rule_obj = self.storage.rules.get(rule_id) if rule_id else None
+        if resent:
+            logbook_msg = i18n.text(self.hass, "resent", to_pos=target)
+        elif rule_obj:
+            logbook_msg = i18n.text(
+                self.hass, "moved_rule",
+                from_pos=current, to_pos=target, rule=rule_obj.name,
+            )
+        else:
+            logbook_msg = i18n.text(
+                self.hass, "moved", from_pos=current, to_pos=target
+            )
+        self._logbook(logbook_msg, entity_id)
+        await self._async_send_position(entity_id, target)
+        self.storage.update_cover_last_change(entity_id, now)
 
     def _apply_rule_tilt(
         self,

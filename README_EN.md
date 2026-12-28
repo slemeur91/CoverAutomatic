@@ -620,13 +620,13 @@ the form asks for everything needed to help you quickly.
 
 ## Version
 
-2.11.0
+2.11.1
 
 ## Release history
 
 The full history is kept in [CHANGELOG.md](https://github.com/slemeur91/CoverAutomatic/blob/main/CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/) format.
 
-Latest version: v2.11.0 (2026-12-28), based on the original version
+Latest version: v2.11.1 (2026-12-28), based on the original version
 [v1.62.1](https://github.com/crandler/CoverAutomatic/releases/tag/v1.62.1) by @crandler. It includes the fixes
 of the original version up to [v1.63.14](https://github.com/crandler/CoverAutomatic/releases/tag/v1.63.14).
 

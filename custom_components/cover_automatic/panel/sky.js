@@ -211,8 +211,10 @@ export function renderSkyCompass(opts) {
  */
 export function renderSunToday(opts) {
   const texts = opts.facades.map((f) => f.windows.map(([a, b]) => `${clockText(a, opts.amPm)}–${clockText(b, opts.amPm)}`).join(", "));
-  // Room for the longest hours on the right (AM/PM, sun in two parts)
-  const padR = Math.max(110, 16 + 5.8 * Math.max(0, ...texts.map((t) => t.length)));
+  // Room for the longest text on the right (AM/PM, sun in two parts, no sun);
+  // an escaped character (&#39;) counts for one
+  const shown = texts.map((t) => t || opts.labels.noSun.replace(/&#?\w+;/g, "'"));
+  const padR = Math.max(110, 16 + 5.8 * Math.max(0, ...shown.map((t) => t.length)));
   const W = 720, padL = 130, top = 12, chartH = 150;
   const stripH = 20, stripGap = 4;
   const n = opts.facades.length;

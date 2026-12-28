@@ -105,14 +105,16 @@ def test_sun_drawings(mount, time, hour) -> None:
     assert ("6 PM" if time == "12" else "18:00") in m.root("svg.sun-today").text_content()
 
 
+@pytest.mark.parametrize("windows", [[[600, 700], [1330, 1430]], []])
 @pytest.mark.parametrize("am_pm", [True, False])
-def test_facade_lit_twice_fits(mount, am_pm) -> None:
+def test_facade_times_fit(mount, am_pm, windows) -> None:
+    """Lit twice a day, or not at all: the text on the right is not cut off."""
     m = mount("en")
     right = m.js(f"""(async () => {{ const sky = await import("/custom_components/cover_automatic/panel/sky.js");
       const box = document.createElement("div"); box.style.width = "720px"; document.body.appendChild(box);
       box.innerHTML = sky.renderSunToday({{ samples: [{{min: 0, elevation: 0}}, {{min: 1440, elevation: 0}}], nowMin: null,
-        amPm: {json.dumps(am_pm)}, labels: {{ noSun: "-" }},
-        facades: [{{ name: "N", color: "red", windows: [[600, 700], [1330, 1430]] }}] }});
+        amPm: {json.dumps(am_pm)}, labels: {{ noSun: "pas de soleil aujourd&#39;hui" }},
+        facades: [{{ name: "N", color: "red", windows: {json.dumps(windows)} }}] }});
       return Math.max(...[...box.querySelectorAll("text")].map(t => {{ const b = t.getBBox(); return b.x + b.width; }})); }})()""")
     assert right <= 720
 
